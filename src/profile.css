@@ -13,3 +13,4 @@
 .cloud-account-page .profile-photo-actions .text-button{color:#ebf2df;font-size:11px;min-height:32px;padding:4px 0}
 .cloud-account-page .profile-photo-actions .button{font-size:11px;min-height:35px;padding:8px 12px;background:#edf4dd;color:#244b38;border-color:#edf4dd}
 @media(max-width:700px){.cloud-account-page .cloud-account-profile-main .cloud-account-card{padding:0;border-radius:20px}.cloud-account-page .profile-photo-actions .text-button{font-size:12px}}
+.profile-identity-hero .liquid-glass-wave{display:none}

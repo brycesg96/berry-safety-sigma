@@ -27,3 +27,4 @@
  .yo-equipment-visual>span:nth-child(2){top:14px}.yo-equipment-visual>span:last-child{bottom:14px;transform:rotate(7deg)}
  .yo-function-footer{grid-column:1/-1;margin:20px -20px 0;padding:16px 20px}
 }
+.yo-hub-hero .liquid-glass-wave{display:none}
