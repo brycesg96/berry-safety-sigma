@@ -66,7 +66,7 @@ test('Hoy usa el día de Lima, excluye ambos límites externos y avanza al cambi
 });
 
 test('la recepción ubica Sede, Zona e Instalación después del área y limpia los hijos al cambiar de lugar',async({page,context})=>{
-  await mockSafety(context);await page.goto('./?acceso=sin-cuenta');
+  await mockSafety(context);await page.goto('./?acceso=sin-cuenta&funcion=documentos');
   const site=page.getByRole('combobox',{name:'Sede',exact:true}),zone=page.getByRole('combobox',{name:'Zona',exact:true}),facility=page.getByRole('combobox',{name:'Instalación',exact:true});
   await expect(zone).toBeDisabled();await expect(facility).toBeDisabled();
   const labels=await page.locator('.yo-upload-panel .field>label').allTextContents();

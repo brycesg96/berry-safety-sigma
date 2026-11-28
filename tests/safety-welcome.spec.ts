@@ -12,7 +12,7 @@ for (const [width, height] of [[1440, 1000], [768, 1000], [375, 900], [667, 375]
   await page.evaluate(() => { document.documentElement.style.zoom = '100%'; window.scrollTo({ top: 0, behavior: 'instant' }); });
   await page.screenshot({ path: test.info().outputPath(`bienvenida-${width}.png`), fullPage: true, animations: 'disabled' });
   const guest = page.getByRole('button', { name: 'Ir a Yo Seguro', exact: true }); await guest.focus(); await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/acceso=sin-cuenta/); await page.getByRole('button', { name: 'Comenzar ahora', exact: true }).click();
+  await expect(page).toHaveURL(/acceso=sin-cuenta/);await page.getByRole('button',{name:'Enviar documentos de seguridad',exact:true}).click(); await page.getByRole('button', { name: 'Comenzar ahora', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Nombres y apellidos', exact: true })).toBeFocused();
   const question = page.locator('summary').filter({ hasText: '¿Puedo adjuntar varios documentos?' }); await question.focus(); await page.keyboard.press('Enter');
   await expect(question.locator('..')).toHaveAttribute('open', ''); await expect(question.locator('..')).toContainText('50 archivos por envío');

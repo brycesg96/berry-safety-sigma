@@ -218,3 +218,18 @@ test('aprobar archiva solo los mensajes de esa observación y no muestra una con
   await expect(page.getByRole('tab', { name: 'Observación 1', exact: true })).toHaveAttribute('data-state', 'executed');
   await expect(page.getByRole('tab', { name: 'Observación 3', exact: true })).toHaveAttribute('data-state', 'pending');
 });
+
+test('el responsable edita sus evidencias y la edición se bloquea al enviarlas al inspector',async({page})=>{
+ const id=await openReport(page,{recipientView:true,count:1});
+ const data=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=600;canvas.height=400;const ctx=canvas.getContext('2d')!;ctx.fillStyle='#e7efdb';ctx.fillRect(0,0,600,400);return canvas.toDataURL('image/png').split(',')[1];});
+ await page.getByRole('textbox',{name:'Acción realizada',exact:true}).fill('Se corrigió y señalizó el área.');
+ await page.getByLabel('Añadir evidencias del levantamiento',{exact:true}).setInputFiles({name:'correccion.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
+ await page.getByRole('button',{name:/^Ver levantamiento/}).click();await page.getByRole('button',{name:'Editar imagen',exact:true}).click();await page.getByRole('button',{name:'Rectángulo',exact:true}).click();
+ const rect=(await page.getByRole('img',{name:'Lienzo de edición',exact:true}).boundingBox())!;await page.mouse.move(rect.x+rect.width*.2,rect.y+rect.height*.2);await page.mouse.down();await page.mouse.move(rect.x+rect.width*.7,rect.y+rect.height*.7,{steps:6});await page.mouse.up();
+ await page.getByRole('button',{name:'Guardar cambios',exact:true}).click();await page.getByRole('button',{name:'Cerrar ventana',exact:true}).click();
+ await page.getByRole('button',{name:'Guardar Avance',exact:true}).click();await expect(page.getByText('Avance guardado.',{exact:true})).toBeVisible();
+ const photo=await page.evaluate(async id=>{const{loadInspections}=await import('/src/model.ts');const inspection=(await loadInspections()).find(row=>row.id===id)!;return inspection.delivery!.corrections[inspection.observations[0].id].photos[0];},id);
+ expect(photo.originalData).toBeTruthy();expect(photo.data).not.toEqual(photo.originalData);expect(photo.editState!.shapes[0].type).toBe('rectangle');
+ await page.getByRole('button',{name:'Enviar levantamiento',exact:true}).click();await expect(page.getByText('Levantamiento enviado a revisión.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/^Ver levantamiento/}).click();await expect(page.getByRole('dialog')).toBeVisible();await expect(page.getByRole('button',{name:'Editar imagen',exact:true})).toHaveCount(0);
+});

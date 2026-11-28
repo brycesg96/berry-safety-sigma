@@ -33,3 +33,9 @@ Consulta de Documentos abre con Hoy (Lima), permite cambiar el periodo y limita 
 La recepción pone nombre, área y Sede/Zona/Instalación antes de los documentos. El texto introductorio destaca los tipos en una frase concreta. La pregunta «¿Qué documentos vas a subir?» sustituye la explicación larga; la fecha solo se muestra en la confirmación del servidor. Se mantienen los límites reales y se simplifica su texto visible.
 
 Los menús con áreas de varias gerencias añaden encabezados y separadores de grupo en Select.tsx; mantienen opciones y navegación por índice, scroll interior y foco explícito del buscador. No se añaden selectores nativos ni librerías. Los plegables funcionan con Enter/Espacio y respetan movimiento reducido. Se verifican 1440, 768 y 390 px, zoom, contraste y ninguna pérdida de apertura durante refrescos.
+
+## Espacio común de participación
+
+Yo Seguro es la portada compartida de funciones de seguridad. Documentos de Seguridad y ¡Yo Reviso! tienen tarjetas de igual jerarquía, con ilustraciones propias, nombre, propósito y acción. La cabecera usa verde bosque y las tarjetas mantienen crema, salvia y tinta de MASTER.md. En teléfono las ilustraciones se sitúan al costado del contenido para mantener visibles ambas opciones con menos desplazamiento. Las funciones futuras se incorporarán cuando tengan un flujo real.
+
+Solo se consultan catálogos y registros al entrar a una función. La recepción pública conserva su envío al volver a la portada; salir de Yo Seguro protege los datos pendientes. Los enlaces públicos admiten `funcion=documentos` y `funcion=equipos`; la navegación actualiza esa selección. Con cuenta se conserva el acceso por gerencia de la consulta y el historial autorizado de equipos.

@@ -2168,6 +2168,72 @@ test('authenticated field submissions bind the real person and support the origi
  assert.equal(row.inspector_id,safetyUsers.worker);assert.notEqual(row.worker_name,'Identidad falsa');assert.equal(row.state,'depressurized');
 });
 
+const photoUser='fd000000-0000-4000-8000-000000000001',photoPeer='fd000000-0000-4000-8000-000000000002';
+const photoOps=['fd000000-0000-4000-8000-000000000010','fd000000-0000-4000-8000-000000000011','fd000000-0000-4000-8000-000000000012'];
+const photoPath=id=>`${photoUser}/${id}.jpg`;
+const photoAs=(query,values=[],id=photoUser)=>as('authenticated',id,query,values);
+const photoBegin=(id,revision)=>photoAs('select public.berry_begin_profile_photo($1,$2) value',[id,revision]);
+const photoFinish=id=>photoAs('select public.berry_finish_profile_photo($1) value',[id]);
+const photoStore=(id,metadata={mimetype:'image/jpeg',size:8000})=>photoAs("insert into storage.objects(id,bucket_id,name,metadata) values($1,'berry-profile-photos',$2,$3)",[id,photoPath(id),metadata]);
+test('profile photo migration is repeatable, private and independent of emergency inventory',async()=>{
+ const sql=await readFile(new URL('../migrations/202611280032_profile_photos.sql',import.meta.url),'utf8');await db.exec(sql);await db.exec(sql);
+ for(const[id,name]of[[photoUser,'Foto Propia'],[photoPeer,'Compañera']]){
+  await db.query('insert into auth.users(id,email,raw_user_meta_data)values($1,$2,$3)',[id,`${id}@example.invalid`,{full_name:name}]);
+  await db.query('update public.berry_profiles set enabled=true,must_change_password=false where id=$1',[id]);
+ }
+ assert.equal((await photoAs("select public.berry_profile_photo_status()->>'version' value")).rows[0].value,'202611280032');
+ assert.equal((await db.query("select public.berry_emergency_status()->>'version' value")).rows[0].value,'202611270031');
+ assert.equal((await db.query("select public from storage.buckets where id='berry-profile-photos'")).rows[0].public,false);
+ await denied(()=>as('anon',null,'select public.berry_begin_profile_photo($1,0)',[photoOps[0]]));
+ await denied(()=>photoAs('update public.berry_profiles set avatar_path=$1 where id=$2',[photoPath(photoOps[0]),photoUser]));
+ await denied(()=>photoAs('select * from berry_private.profile_photo_intents'));
+});
+test('profile photos bind the authenticated owner and publish only a complete validated upload',async()=>{
+ const first=(await photoBegin(photoOps[0],0)).rows[0].value;assert.equal(first.path,photoPath(photoOps[0]));assert.equal(first.completed,false);
+ await denied(()=>photoAs('select public.berry_begin_profile_photo($1,0)',[photoOps[0]],photoPeer));
+ await denied(()=>photoAs("insert into storage.objects(id,bucket_id,name,metadata)values(gen_random_uuid(),'berry-profile-photos',$1,$2)",[photoPath(photoOps[0]),{mimetype:'image/jpeg',size:8000}],photoPeer));
+ await assert.rejects(()=>photoFinish(photoOps[0]),e=>e.message.includes('PHOTO_NOT_STORED'));
+ await photoStore(photoOps[0],{mimetype:'image/png',size:8000});
+ await assert.rejects(()=>photoFinish(photoOps[0]),e=>e.message.includes('INVALID_PROFILE_PHOTO'));
+ await db.query('update storage.objects set metadata=$1 where id=$2',[{mimetype:'image/jpeg',size:300000},photoOps[0]]);
+ await assert.rejects(()=>photoFinish(photoOps[0]),e=>e.message.includes('INVALID_PROFILE_PHOTO'));
+ assert.equal((await db.query('select avatar_path from public.berry_profiles where id=$1',[photoUser])).rows[0].avatar_path,null);
+ await db.query('update storage.objects set metadata=$1 where id=$2',[{mimetype:'image/jpeg',size:8000},photoOps[0]]);
+ const saved=(await photoFinish(photoOps[0])).rows[0].value;assert.equal(saved.avatar_path,photoPath(photoOps[0]));assert.equal(saved.avatar_revision,1);assert.equal(saved.credentials_valid_after,undefined);
+ assert.equal((await photoBegin(photoOps[0],0)).rows[0].value.completed,true);assert.equal((await photoFinish(photoOps[0])).rows[0].value.avatar_revision,1);
+ await denied(()=>photoAs('select public.berry_finish_profile_photo($1)',[photoOps[0]],photoPeer));
+});
+test('profile photo reads, replacement races, deletion and retries preserve the current portrait',async()=>{
+ const list=id=>as(id?'authenticated':'anon',id,"select name from storage.objects where bucket_id='berry-profile-photos'");
+ assert.equal((await list(photoPeer)).rows.length,1);assert.equal((await list(null)).rows.length,0);
+ await photoAs("delete from storage.objects where bucket_id='berry-profile-photos' and name=$1",[photoPath(photoOps[0])]);
+ assert.equal((await list(photoUser)).rows.length,1);
+ await photoBegin(photoOps[1],1);await photoBegin(photoOps[2],1);await photoStore(photoOps[1]);await photoStore(photoOps[2]);
+ await photoFinish(photoOps[1]);await assert.rejects(()=>photoFinish(photoOps[2]),e=>e.code==='40001');
+ assert.equal((await list(photoPeer)).rows.length,1);assert.equal((await list(photoPeer)).rows[0].name,photoPath(photoOps[1]));
+ await photoAs("delete from storage.objects where bucket_id='berry-profile-photos'",[],photoPeer);
+ assert.equal((await list(photoUser)).rows.length,3);
+ await photoAs("delete from storage.objects where bucket_id='berry-profile-photos' and name=$1",[photoPath(photoOps[0])]);
+ assert.equal((await list(photoUser)).rows.length,2);
+ await assert.rejects(()=>photoAs('select public.berry_remove_profile_photo(1)'),e=>e.code==='40001');
+ const removed=(await photoAs('select public.berry_remove_profile_photo(2) value')).rows[0].value;assert.equal(removed.avatar_path,null);assert.equal(removed.avatar_revision,3);
+ assert.equal((await photoAs('select public.berry_remove_profile_photo(3) value')).rows[0].value.avatar_revision,3);
+ assert.equal((await list(photoPeer)).rows.length,0);
+ await photoAs("delete from storage.objects where bucket_id='berry-profile-photos'");assert.equal((await list(photoUser)).rows.length,0);
+});
+test('disabled and password-pending accounts cannot upload or publish profile photos',async()=>{
+ const op='fd000000-0000-4000-8000-000000000013';await photoBegin(op,3);
+ for(const column of ['enabled','must_change_password']){
+  await db.query(`update public.berry_profiles set ${column}=$1 where id=$2`,[column==='must_change_password',photoUser]);
+  await denied(()=>photoFinish(op));await denied(()=>photoStore(op));
+  assert.equal((await photoAs("select name from storage.objects where bucket_id='berry-profile-photos'")).rows.length,0);
+  await db.query(`update public.berry_profiles set ${column}=$1 where id=$2`,[column==='enabled',photoUser]);
+ }
+ await db.query('update berry_private.profile_photo_intents set expires_at=clock_timestamp()-interval \'1 minute\' where id=$1',[op]);
+ await assert.rejects(()=>photoBegin(op,3),e=>e.message.includes('PHOTO_EXPIRED'));
+ await denied(()=>photoStore(op));
+});
+
 let failed;
 try {
   await setup();

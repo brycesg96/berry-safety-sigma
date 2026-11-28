@@ -47,6 +47,7 @@ async function mock(context: BrowserContext, state: ReturnType<typeof stateOf>) 
     if (path === '/rest/v1/rpc/berry_cloud_session') return route.fulfill({ json: admin });
     if (path === '/rest/v1/rpc/berry_cloud_tombstones' || path === '/rest/v1/berry_inspections') return route.fulfill({ json: [] });
     if (path === '/rest/v1/rpc/berry_next_registration') return route.fulfill({ json: { code: 'IH-2026-001', year: 2026, sequence: 1 } });
+  if(path==='/rest/v1/rpc/berry_profile_photo_status')return route.fulfill({status:404,json:{code:'PGRST202'}});
     throw new Error(`Unexpected request: ${req.method()} ${path}`);
   });
 }

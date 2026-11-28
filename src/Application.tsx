@@ -23,13 +23,14 @@ export default function Application() {
   const guard = useExitConfirmation(!guestView && (!accountView || authenticated));
   const navigate = (cloud: boolean, section: 'profile' | 'admin' | 'workspace' = 'profile') => {
     const url = new URL(location.href);
+    url.searchParams.delete('funcion');
     if (cloud) url.searchParams.set('acceso', 'cuenta'); else url.searchParams.delete('acceso');
     if (cloud && section !== 'workspace') url.searchParams.set('seccion', section === 'admin' ? 'usuarios' : 'perfil'); else url.searchParams.delete('seccion');
     history.replaceState(history.state, '', url);
     setAccountView(cloud); setAccountSection(section);
     window.scrollTo({ top: 0 });
   };
-  const showGuest = () => { const url = new URL(location.href); url.searchParams.set('acceso', 'sin-cuenta'); url.searchParams.delete('seccion'); url.searchParams.delete('recuperar'); url.hash = ''; history.replaceState(history.state, '', url); setGuestView(true); window.scrollTo({top:0}); };
+  const showGuest = () => { const url = new URL(location.href); url.searchParams.set('acceso', 'sin-cuenta'); url.searchParams.delete('funcion'); url.searchParams.delete('seccion'); url.searchParams.delete('recuperar'); url.hash = ''; history.replaceState(history.state, '', url); setGuestView(true); window.scrollTo({top:0}); };
   const leaveGuest = () => {setGuestView(false);navigate(true, 'workspace');};
   const leave = async () => {
     if (leaving) return;

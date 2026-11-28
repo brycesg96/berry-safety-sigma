@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { AccountDirectory } from './AccountDirectory';
 import { readAccounts } from './accounts';
 import { correctionAuthorName } from './correction-author';
@@ -15,7 +16,8 @@ import { hasPendingChanges, unsavedMessage, usePendingChanges } from './manual-s
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, BadgeCheck, Camera, Check, Clock3, Download, ImagePlus, LoaderCircle, Pencil, RefreshCw, RotateCcw, Send, X } from 'lucide-react';
 import { Badge, Field, Modal } from './components';
-import type { Inspection } from './model';
+import type { Evidence, Inspection } from './model';
+import { PhotoViewer } from './PhotoViewer';
 import { formatDate, preparePhoto } from './model';
 import type { DemoAccount } from './accounts';
 import type { Correction } from './follow-up';
@@ -31,7 +33,7 @@ export function FollowUp({ inspection, actor, onChange, onBack, readOnly = false
   const navigationId = useId();
   const activeObservation = inspection.observations.find(observation => observation.id === selectedObservation)?.id || inspection.observations[0]?.id || '';
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<{ data: string; name: string } | null>(null);
+  const [preview, setPreview] = useState<Evidence | null>(null);
   const [mailOpen, setMailOpen] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
   const currentChange = useRef(onChange); currentChange.current = onChange;
@@ -85,13 +87,14 @@ export function FollowUp({ inspection, actor, onChange, onBack, readOnly = false
       <div className="followup-original-layout"><div className="followup-original"><p><strong>Descripción</strong>{o.description}</p><p><strong>Acción a tomar</strong>{o.correctiveAction}</p></div><div className="followup-original-side"><p className="followup-planned-date"><strong>Fecha de Cierre prevista</strong>{formatDate(o.dueDate)}</p>
       {o.photos.length > 0 && <div className="followup-evidence" aria-label="Registro fotográfico original">{o.photos.map(p => <button key={p.id} onClick={() => setPreview(p)} aria-label={`Ver evidencia original ${p.name}`}><img src={p.data} alt={p.name} loading="lazy"/></button>)}</div>}
       </div></div>
-      <CorrectionForm key={o.id} inspection={inspection} observationId={o.id} actor={actor} owner={reviewer} recipient={recipient && !readOnly} showCorrectionAuthor={showCorrectionAuthor} onChange={onChange} onPreview={setPreview}/>
+      <CorrectionForm key={o.id} inspection={inspection} observationId={o.id} actor={actor} owner={reviewer} recipient={recipient && !readOnly} showCorrectionAuthor={showCorrectionAuthor} onChange={onChange}/>
     </section>)}
-    {preview && <Modal title="Evidencia del informe" wide onClose={() => setPreview(null)}><img className="photo-full" src={preview.data} alt={preview.name}/></Modal>}
+    {preview && <PhotoViewer photo={preview} onClose={() => setPreview(null)}/>}
     {mailOpen && <Modal title="Envío por correo" onClose={() => !busy && setMailOpen(false)}><CloudReportSendForm inspection={inspection} actorId={actor.id} onBusyChange={setBusy} onChange={updated => { onChange(updated); setMailOpen(false); }}/></Modal>}
   </>;
 }
-function CorrectionForm({ inspection, observationId, actor, owner, recipient, showCorrectionAuthor, onChange, onPreview }: { inspection: Inspection; observationId: string; actor: DemoAccount; owner: boolean; recipient: boolean; showCorrectionAuthor: boolean; onChange: (d: Inspection) => void; onPreview: (p: { data: string; name: string }) => void }) {
+function CorrectionForm({ inspection, observationId, actor, owner, recipient, showCorrectionAuthor, onChange }: { inspection: Inspection; observationId: string; actor: DemoAccount; owner: boolean; recipient: boolean; showCorrectionAuthor: boolean; onChange: (d: Inspection) => void }) {
+  const [editingPhoto,setEditingPhoto]=useState<Evidence|null>(null);
   const saved = inspection.delivery?.corrections[observationId];
   const directory=useContext(AccountDirectory);
   const [value, setValue] = useState<Correction>(() => saved || blankCorrection(inspection, observationId, recipient ? actor : undefined));
@@ -126,6 +129,7 @@ function CorrectionForm({ inspection, observationId, actor, owner, recipient, sh
     } catch (e) { if (advance) setAdvancePhase('error'); setError(e instanceof Error ? e.message : 'No se pudo guardar.'); } finally { actionPending.current = false; setBusy(false); }
   }
   return <div className="correction-form">
+    {editingPhoto&&createPortal(<PhotoViewer photo={editingPhoto} onClose={()=>setEditingPhoto(null)} onSave={!locked&&!busy?async photo=>{update('photos',value.photos.map(item=>item.id===photo.id?photo:item));setEditingPhoto(photo);}:undefined}/>,document.body)}
     {saved && saved.decision !== 'draft' && <section className="correction-state-summary" aria-label="Estado del levantamiento">
       <span className="correction-section-label">Estado del levantamiento</span>
       <p className={`correction-state-badge correction-state-${saved.decision}`}>
@@ -139,7 +143,7 @@ function CorrectionForm({ inspection, observationId, actor, owner, recipient, sh
     <div className="correction-date-panel"><div className="correction-metadata"><Field label="Fecha de Cierre" required>{props => <input {...props} type="date" value={value.date} readOnly={locked || busy} onChange={e => update('date', e.target.value)}/>}</Field></div></div>
     <section className="correction-attachments" aria-label="Evidencias del levantamiento">
     <div className="evidence-label"><span>Registro fotográfico del levantamiento</span><span>{value.photos.length} / 8</span></div>
-    <div className="followup-evidence">{value.photos.map(p => <div key={p.id}><button aria-label={`Ver levantamiento ${p.name}`} onClick={() => onPreview(p)}><img src={p.data} alt={p.name} loading="lazy"/></button>{!locked && <button className="photo-remove" aria-label={`Quitar evidencia ${p.name}`} disabled={busy} onClick={() => update('photos', value.photos.filter(x => x.id !== p.id))}><X size={13}/></button>}</div>)}
+    <div className="followup-evidence">{value.photos.map(p => <div key={p.id}><button aria-label={`Ver levantamiento ${p.name}`} onClick={() => setEditingPhoto(p)}><img src={p.data} alt={p.name} loading="lazy"/></button>{!locked && <button className="photo-remove" aria-label={`Quitar evidencia ${p.name}`} disabled={busy} onClick={() => update('photos', value.photos.filter(x => x.id !== p.id))}><X size={13}/></button>}</div>)}
     {!locked && <label className="button button-outline evidence-upload" aria-disabled={busy}><ImagePlus size={19} aria-hidden="true"/><span>Añadir evidencias</span><input aria-label="Añadir evidencias del levantamiento" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={async e => { const files = Array.from(e.target.files || []); e.target.value = ''; if (files.length + value.photos.length > 8) { setError('Máximo 8 evidencias por hallazgo.'); return; } setBusy(true); setError(''); try { const photos = await Promise.all(files.map(preparePhoto)); setValue(c => ({ ...c, photos: [...c.photos, ...photos] })); } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo cargar la imagen.'); } finally { setBusy(false); } }}/></label>}</div>
     </section></div>
     {valueDirty && <p role="status" className="inline-note">Cambios sin guardar. {locked ? 'Pulsa Guardar Avance.' : 'Guarda tu avance o envía el levantamiento.'}</p>}

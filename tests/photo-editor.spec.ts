@@ -41,6 +41,7 @@ async function prepareEditor(page: Page) {
   await expect(page.getByRole('img', { name: 'Lienzo de edición', exact: true })).toBeVisible();
 }
 async function draw(page: Page, x1: number, y1: number, x2: number, y2: number) {
+  await page.getByRole('img', { name: 'Lienzo de edición', exact: true }).scrollIntoViewIfNeeded();
   const b = (await page.getByRole('img', { name: 'Lienzo de edición', exact: true }).boundingBox())!;
   await page.mouse.move(b.x + b.width * x1, b.y + b.height * y1); await page.mouse.down();
   await page.mouse.move(b.x + b.width * x2, b.y + b.height * y2, { steps: 8 }); await page.mouse.up();
@@ -133,4 +134,15 @@ test.describe('uso táctil', () => {
     await expect(page.getByText('Guardado en este navegador', { exact: true })).toBeAttached();
     expect((await storedPhoto(page)).editState.shapes).toHaveLength(1);
   });
+});
+
+test('rectángulo, dibujo libre, resaltado, texto y giro permanecen editables al reabrir',async({page})=>{
+ await prepareEditor(page);
+ for(const [label,type] of [['Rectángulo','rectangle'],['Lápiz','pen'],['Resaltador','highlight']] as const){await page.getByRole('button',{name:label,exact:true}).click();await draw(page,.15,.2,.5,.6);await expect(page.locator(`[data-shape-type="${type}"]`)).toHaveCount(1);}
+ await page.getByRole('button',{name:'Texto',exact:true}).click();await page.getByRole('textbox',{name:'Texto de la marca',exact:true}).fill('Corregir aquí');await draw(page,.2,.75,.2,.75);await expect(page.locator('[data-shape-type="text"]')).toHaveText('Corregir aquí');
+ await page.getByRole('button',{name:'Deshacer',exact:true}).click();await expect(page.locator('[data-shape-type="text"]')).toHaveCount(0);await page.getByRole('button',{name:'Rehacer',exact:true}).click();await expect(page.locator('[data-shape-type="text"]')).toHaveCount(1);
+ await page.getByRole('button',{name:'Girar imagen 90 grados',exact:true}).click();await page.getByRole('button',{name:'Guardar cambios',exact:true}).click();
+ const dimension=await page.locator('.photo-full').evaluate(async(element:HTMLImageElement)=>{await element.decode();return[element.naturalWidth,element.naturalHeight];});expect(dimension).toEqual([400,600]);
+ await page.getByRole('button',{name:'Editar imagen',exact:true}).click();await expect(page.locator('[data-shape-type]')).toHaveCount(4);await expect(page.getByRole('img',{name:'Lienzo de edición',exact:true})).toHaveAttribute('viewBox','0 0 400 600');
+ await page.getByRole('dialog').screenshot({path:test.info().outputPath('editor-herramientas.png')});
 });

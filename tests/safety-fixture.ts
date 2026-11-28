@@ -51,10 +51,11 @@ export async function mockSafety(context:BrowserContext,admin=false){
  });
  return state;
 }
-export async function enterSafety(page:Page,admin=false){
+export async function enterSafety(page:Page,admin=false,module:'documents'|'hub'='documents'){
  await page.goto('./?acceso=cuenta');await page.getByLabel(/^Correo electrónico/).fill('seguridad@example.invalid');await page.getByLabel(/^Contraseña/).fill('Fictitious!47');await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
  if(admin){await page.getByRole('heading',{name:'Mis inspecciones',exact:true}).waitFor();const menu=page.getByRole('button',{name:'Abrir menú',exact:true});if(await menu.isVisible())await menu.click();await page.getByRole('button',{name:'Yo Seguro',exact:true}).click();}
  await page.getByRole('heading',{name:'Yo Seguro',exact:true}).waitFor();
+ if(module==='documents'){await page.getByRole('button',{name:'Consultar documentos de seguridad',exact:true}).click();await page.getByRole('heading',{name:'Documentos de Seguridad',exact:true}).waitFor();}
 }
 
 export async function expandSafetyGroups(page:Page){

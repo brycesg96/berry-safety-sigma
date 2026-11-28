@@ -7,10 +7,14 @@ import { buildExcel } from './export';
 import { mailEndpoint } from './mail-api';
 
 export type PreparedAdminEdit = { inspectionId: string; operationId: string; contentBase64?: string };
-export async function adminEditPeople(): Promise<DemoAccount[]> {
-  const { data, error } = await supabaseClient().from('berry_profiles').select('*').eq('enabled', true).is('deleted_at', null);
+export async function adminEditPeople(ids?:string[]): Promise<DemoAccount[]> {
+  const identifiers=ids&&[...new Set(ids.filter(id=>/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)))];
+  if(identifiers&&!identifiers.length)return [];
+  let query=supabaseClient().from('berry_profiles').select('*').eq('enabled', true).is('deleted_at', null);
+  if(identifiers)query=query.or(`id.in.(${identifiers.join(',')}),person_id.in.(${identifiers.join(',')})`);
+  const {data,error}=await query.abortSignal(AbortSignal.timeout(12000));
   if (error || !Array.isArray(data)) throw new Error('No pudimos consultar las personas. Revisa tu conexión.');
-  return data.map(p => ({ id: p.id, name: p.full_name, email: p.email, area: p.area, management: p.management, jobTitle: p.job_title, role: p.role, enabled: p.enabled, canCreateInspections: p.can_create_inspections, canReceiveInspections: p.can_receive_inspections }));
+  return data.map(p => ({ id: p.id, personId:p.person_id, avatarPath:p.avatar_path, avatarRevision:p.avatar_revision, name: p.full_name, email: p.email, area: p.area, management: p.management, jobTitle: p.job_title, role: p.role, enabled: p.enabled, canCreateInspections: p.can_create_inspections, canReceiveInspections: p.can_receive_inspections }));
 }
 export async function prepareAdminEdit(draft: Inspection, actor: string): Promise<PreparedAdminEdit> {
   const encoded = await encodeCloudImagesForActor(draft, actor), operationId = crypto.randomUUID();

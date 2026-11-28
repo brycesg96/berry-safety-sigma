@@ -53,6 +53,7 @@ async function mock(context: BrowserContext, profile = initialProfile()) {
       }
       return route.fulfill({ json: state.profile });
     }
+  if(url.pathname==='/rest/v1/rpc/berry_profile_photo_status')return route.fulfill({status:404,json:{code:'PGRST202'}});
     throw new Error(`Unexpected Supabase operation: ${request.method()} ${url.pathname}`);
   });
   return state;

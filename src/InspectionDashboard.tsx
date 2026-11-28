@@ -1,3 +1,5 @@
+import { AccountDirectory } from './AccountDirectory';
+import type { DemoAccount } from './accounts';
 import { LiquidGlassSurface } from './components/ui/liquid-glass';
 import { WorkspacePageHeader } from './WorkspaceUI';
 import { CompliancePanel } from './CompliancePanel';
@@ -15,7 +17,7 @@ import type { Inspection } from './model';
 import { formatDate } from './model';
 import { inspectionPeople } from './registration';
 import { AdminInspectionEditor } from './AdminInspectionEditor';
-import { finishAdminEdit } from './admin-edit';
+import { finishAdminEdit, adminEditPeople } from './admin-edit';
 import { dashboardSnapshot } from './dashboard';
 import { FollowUp } from './FollowUp';
 import { DashboardTableScroll } from './DashboardTableScroll';
@@ -34,9 +36,15 @@ export function InspectionDashboard({ actor, cache, isCurrent, onBusyChange }: {
   const [deleting, setDeleting] = useState<DashboardRow | null>(null), [message, setMessage] = useState('');
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [detail, setDetail] = useState<Inspection | null>(null);
+  const [detailPeople,setDetailPeople]=useState<DemoAccount[]>([]);
   const detailBusy = useCallback((value: boolean) => { working.current = value; setBusy(value); onBusyChange(value); }, [onBusyChange]);
   const current = useRef(isCurrent); current.current = isCurrent;
   const live = useRef(true), working = useRef(false); working.current = busy || editing;
+  useEffect(()=>{
+    let active=true;setDetailPeople([]);
+    if(detail)void adminEditPeople([detail.ownerId,...(detail.additionalInspectors||[]).map(person=>person.personId||person.id),...detail.responsibles.map(person=>person.personId||person.id)]).then(people=>{if(active&&current.current())setDetailPeople(people);}).catch(()=>{});
+    return()=>{active=false;};
+  },[detail?.id,actor.id]);
   useEffect(() => { live.current = true; return () => { live.current = false; onBusyChange(false); }; }, [onBusyChange]);
   useEffect(() => {
     let active = true, request = 0;
@@ -111,7 +119,7 @@ export function InspectionDashboard({ actor, cache, isCurrent, onBusyChange }: {
     setDetail(updated); setEditing(false); setRetry(value => value + 1); window.scrollTo({ top: 0 });
   };
   if (detail && editing) return <AdminInspectionEditor key={detail.id} inspection={detail} actor={actor} isCurrent={isCurrent} onCancel={() => { setEditing(false); void loadDashboardInspection(detail.id, actor.id).then(report => { if (live.current && current.current()) setDetail(report); }).catch(problem => { if (live.current) { setDetail(null); setError(problem.message); } }); }} onSaved={saved} onBusyChange={detailBusy}/>;
-  if (detail) return <section className="inspection-dashboard">{error && <p className="notice notice-error" role="alert">{error}</p>}<FollowUp key={detail.id} inspection={detail} actor={{ id: actor.id, name: actor.full_name, email: actor.email, area: actor.area, jobTitle: actor.job_title, role: 'admin', enabled: actor.enabled }} readOnly externalBusy={busy} onChange={setDetail} onBack={() => { setError(''); setDetail(null); }} onBusyChange={detailBusy} onEdit={() => setEditing(true)} onArchiveRetry={detail.archiveEditOperation ? () => void action(async () => { const updated = await finishAdminEdit({ inspectionId: detail.id, operationId: detail.archiveEditOperation! }, actor.id); if (live.current && current.current()) saved(updated); }) : undefined}/></section>;
+  if (detail) return <section className="inspection-dashboard">{error && <p className="notice notice-error" role="alert">{error}</p>}<AccountDirectory.Provider value={detailPeople}><FollowUp key={detail.id} inspection={detail} actor={{ id: actor.id, name: actor.full_name, email: actor.email, area: actor.area, jobTitle: actor.job_title, role: 'admin', enabled: actor.enabled }} readOnly externalBusy={busy} onChange={setDetail} onBack={() => { setError(''); setDetail(null); }} onBusyChange={detailBusy} onEdit={() => setEditing(true)} onArchiveRetry={detail.archiveEditOperation ? () => void action(async () => { const updated = await finishAdminEdit({ inspectionId: detail.id, operationId: detail.archiveEditOperation! }, actor.id); if (live.current && current.current()) saved(updated); }) : undefined}/></AccountDirectory.Provider></section>;
   const monthMaximum = Math.max(1, ...metrics.months.map(([, count]) => count)), areaMaximum = Math.max(1, ...metrics.areas.map(area => area.count)), managementMaximum = Math.max(1, ...metrics.managements.map(management => management.count));
   return <section className="inspection-dashboard" aria-busy={busy}>
     <WorkspacePageHeader title="Gestión de Inspecciones" description="Consulta los registros, revisa su avance y descarga el consolidado." eyebrow="ADMINISTRACIÓN / SEGUIMIENTO" icon={<BarChart3/>} actions={<button type="button" className="button button-primary" disabled={busy || invalidDates || !filtered.length} onClick={() => void action(async () => { const file = await buildConsolidated(filtered, { filters }); if (live.current && current.current()) saveDashboardFile(file); })}><Download size={17}/>Descargar consolidado</button>}/>

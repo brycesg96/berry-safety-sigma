@@ -83,6 +83,7 @@ async function mock(context:BrowserContext,state:State,actor:string,overrides:Pa
       const key=path.replace('/storage/v1/object/','').replace(/^authenticated\//,''),bytes=state.files.get(key);expect(bytes).toBeTruthy();
       return route.fulfill({body:bytes!,contentType:key.startsWith('berry-evidence/')?'image/jpeg':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     }
+  if(path==='/rest/v1/rpc/berry_profile_photo_status')return route.fulfill({status:404,json:{code:'PGRST202'}});
     throw new Error(`Unexpected cloud operation ${req.method()} ${path}`);
   });
   // This mock records the API request; no Make/Outlook service is contacted.

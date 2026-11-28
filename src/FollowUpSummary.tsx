@@ -5,7 +5,7 @@ import { readAccounts } from './accounts';
 import type { DemoAccount } from './accounts';
 import { LiquidGlassSurface } from './components/ui/liquid-glass';
 import type { Inspection } from './model';
-import { initials } from './model';
+import { Avatar } from './Avatar';
 import { areaDisplayName } from './organization';
 import { organizationLabel } from './organization-label';
 import { closingRemarksOf } from './registration';
@@ -42,7 +42,7 @@ function PeopleGroup({ label, people, directory, inspection, actorId, kind }: { 
     <h2 id={headingId} className="followup-people-role"><Icon size={16} aria-hidden="true"/><span>{label}</span><small aria-hidden="true">{people.length}</small></h2>
     <ul className="followup-people-list">
       {people.map(person => <li className="followup-person" key={person.personId || person.id}>
-        <span className="followup-person-avatar" aria-hidden="true">{initials(person.name)}</span>
+        <Avatar className="followup-person-avatar" name={person.name} userId={person.personId||person.id}/>
         <div className="followup-person-info"><strong>{person.name || 'Sin nombre registrado'}{(person.personId || person.id) === actorId && <> <span className="followup-person-self">(Tu)</span></>}</strong><span>{personRoleDetails(person, directory, inspection)}</span></div>
       </li>)}
     </ul>

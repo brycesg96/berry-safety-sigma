@@ -49,6 +49,7 @@ async function mock(context: BrowserContext, state: State, id = admin, first = f
     if (path === '/rest/v1/rpc/berry_cloud_session') return route.fulfill({ json: id });
     if (path === '/rest/v1/berry_inspections') return route.fulfill({ json: [] });
     if (path === '/rest/v1/rpc/berry_cloud_tombstones') return route.fulfill({ json: [] });
+  if(path==='/rest/v1/rpc/berry_profile_photo_status')return route.fulfill({status:404,json:{code:'PGRST202'}});
     throw new Error(`Unexpected operation: ${request.method()} ${path}`);
   });
   return { profile, metadata };

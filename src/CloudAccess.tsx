@@ -1,3 +1,7 @@
+import { ProfilePhotoPicker } from './ProfilePhotoPicker';
+import { setAvatarSession } from './profile-photos';
+import { LiquidGlassSurface } from './components/ui/liquid-glass';
+import { organizationLabel } from './organization-label';
 import { SignInBackdrop, SignInCard } from './components/ui/sign-in-card-2';
 import { WorkspaceAdminNavigation } from './WorkspaceUI';
 import { HortifrutLogo } from './HortifrutLogo';
@@ -71,7 +75,7 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
   const [reportBusy, setReportBusy] = useState(false);
   const reportWorking = useRef(false); reportWorking.current = reportBusy;
   useEffect(() => {
-    if (section !== 'dashboard' && section !== 'organization' && section !== 'emergency') return;
+    if (section !== 'dashboard' && section !== 'organization' && section !== 'emergency' && section !== 'profile') return;
     return exit.setBeforeLeave(async () => { if (reportWorking.current) throw new Error('Termina la operación o guarda o cancela la edición antes de cerrar sesión.'); });
   }, [section, exit.setBeforeLeave]);
   const administrationCache = useRef<CloudAdministrationCache | null>(null);
@@ -106,7 +110,7 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
       }
       sessionRef.current = next;
       sessionChange.current?.(!!next);
-      setSession(next); setReady(true);
+      setAvatarSession(next?.user.id || ''); setSession(next); setReady(true);
     };
     // Keep Auth callbacks synchronous: querying from them can block the SDK's
     // session lock. Profile requests run in the separate effect below.
@@ -126,7 +130,7 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
       if (error) setLoginError('No pudimos recuperar tu sesión. Vuelve a iniciar sesión.');
       accept(data.session);
     }).catch(() => { if (active) { setLoginError('No pudimos recuperar tu sesión. Vuelve a intentarlo.'); accept(null); } });
-    return () => { active = false; generation.current++; subscription.unsubscribe(); resetOrganizationCatalog('preview'); resetLocationCatalog('preview'); };
+    return () => { active = false; generation.current++; subscription.unsubscribe(); setAvatarSession(''); resetOrganizationCatalog('preview'); resetLocationCatalog('preview'); };
   }, []);
 
   useEffect(() => {
@@ -262,20 +266,21 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
   const showOrganization = !!ownProfile?.enabled && !ownProfile.must_change_password && !passwordRecovery && !completingProfile && ownProfile.role === 'admin' && section === 'organization';
   const showEmergency = !!ownProfile?.enabled && !ownProfile.must_change_password && !passwordRecovery && !completingProfile && ownProfile.role === 'admin' && section === 'emergency';
   if (section === 'workspace' && workspaceReady && hasModules && ownProfile?.enabled && !ownProfile.must_change_password && !passwordRecovery && !completingProfile) return <CloudWorkspace profile={ownProfile} exit={exit} onAccount={target => { setSection(target || 'profile'); setRetry(value => value + 1); }}/>;
+  const profileView = !!ownProfile?.enabled && !ownProfile.must_change_password && !passwordRecovery && !completingProfile && section === 'profile';
   const welcome = ready && !session && !recoveryRequest && !passwordRecovery;
   const signInView = !session;
   return <div className={`cloud-account-page${welcome ? ' treasury-access-page' : ''}${signInView ? ' berry-sign-in-page' : ''}`} spellCheck={false}>
     {signInView && <SignInBackdrop/>}
     <header className="cloud-account-header"><Brand/><div className="cloud-header-actions">{onReturn && !ownProfile?.must_change_password && !passwordRecovery && <button type="button" className="cloud-return" disabled={!!busy || reportBusy} onClick={() => dirty ? setConfirmLeave('return') : onReturn()}><ArrowLeft size={17}/>Espacio de pruebas</button>}<HortifrutLogo onDark/></div></header>
-    <main className={`cloud-account-main ${welcome ? 'treasury-access-main' : showDashboard ? 'cloud-account-dashboard-main' : showAdmin || showOrganization || showEmergency ? 'cloud-account-admin-main' : ''}`}>
+    <main className={`cloud-account-main ${welcome ? 'treasury-access-main' : showDashboard ? 'cloud-account-dashboard-main' : showAdmin || showOrganization || showEmergency ? 'cloud-account-admin-main' : profileView ? 'cloud-account-profile-main' : ''}`}>
       {welcome && <SafetyWelcome onGuestAccess={onGuestAccess} disabled={!!busy}/>}
       {(section !== 'workspace' || workspaceChecked && !workspaceReady && !workspaceError) && ownProfile?.enabled && !ownProfile.must_change_password && !passwordRecovery && ownProfile.role === 'admin' && !completingProfile && <WorkspaceAdminNavigation value={section} busy={!!busy||reportBusy} dirty={dirty} onChange={setSection}/>}
       {showEmergency ? <><Suspense fallback={<p role="status">Abriendo el inventario…</p>}><EmergencyAdministration key={ownProfile!.id} actor={ownProfile!} isCurrent={() => sessionRef.current?.user.id === ownProfile!.id} onBusyChange={setReportBusy}/></Suspense><button type="button" className="cloud-logout" disabled={!!busy || reportBusy} onClick={() => void logout()}><LogOut size={17}/>Cerrar sesión en este dispositivo</button></> : showOrganization ? <><CloudOrganization key={ownProfile!.id} isCurrent={() => sessionRef.current?.user.id === ownProfile!.id} onBusyChange={setReportBusy}/><button type="button" className="cloud-logout" disabled={!!busy || reportBusy} onClick={() => void logout()}><LogOut size={17}/>Cerrar sesión en este dispositivo</button></> : showDashboard ? <><InspectionDashboard actor={ownProfile!} cache={dashboardCache} isCurrent={() => sessionRef.current?.user.id === ownProfile!.id} onBusyChange={setReportBusy}/><button type="button" className="cloud-logout" disabled={!!busy || reportBusy} onClick={() => void logout()}><LogOut size={17}/>Cerrar sesión en este dispositivo</button></> : showAdmin ? <><CloudAdministration key={ownProfile!.id} actor={ownProfile!} identityReady={identityReady} cache={administrationCache} onBusyChange={setReportBusy} isCurrent={() => sessionRef.current?.user.id === ownProfile!.id} onSelfChange={next => { setProfile(next); setForm(fieldsOf(next)); if (next.role !== 'admin') { administrationCache.current = null; dashboardCache.current = null; setSection('profile'); } }}/><button type="button" className="cloud-logout" disabled={!!busy || reportBusy} onClick={() => void logout()}><LogOut size={17}/>Cerrar sesión en este dispositivo</button>{formError && <p role="alert" className="error-message cloud-message">{formError}</p>}</> : <SignInCard active={signInView} busy={!ready || profileLoading || !!busy}>
-        <div className="cloud-account-icon"><ShieldCheck size={27}/></div>
+        {!profileView && <div className="cloud-account-icon"><ShieldCheck size={27}/></div>}
         {!ready ? <><h1 ref={heading} tabIndex={-1}>Tu cuenta</h1><p className="cloud-loading" role="status"><LoaderCircle size={18} className="spin"/>Comprobando tu sesión…</p></> : !session && recoveryRequest ? <>
           <h1 ref={heading} tabIndex={-1}>Recupera tu contraseña</h1><p className="cloud-account-intro">Recibe un enlace en el correo de tu cuenta.</p>
           <form onSubmit={event => { event.preventDefault(); void requestRecovery(); }}><Field label="Correo electrónico" required>{props => <input {...props} type="email" autoComplete="username" autoCapitalize="none" required maxLength={254} disabled={!!busy} value={email} onChange={event => setEmail(event.target.value)}/>}</Field>{loginError && <p role="alert" className="error-message cloud-message">{loginError}</p>}{recoveryNotice && <p role="status" className="cloud-saved">{recoveryNotice}</p>}<button type="submit" className="button button-primary full-width" disabled={!!busy}>{busy === 'recovery' ? <LoaderCircle size={17} className="spin"/> : <LockKeyhole size={17}/>}Enviar enlace de recuperación</button></form>
-          <button type="button" className="cloud-logout" disabled={!!busy} onClick={() => { setRecoveryRequest(false); setLoginError(''); }}>Volver a iniciar sesión</button>
+          <button type="button" className="cloud-logout" disabled={!!busy||reportBusy} onClick={() => { setRecoveryRequest(false); setLoginError(''); }}>Volver a iniciar sesión</button>
         </> : !session ? <>
           <div className="eyebrow">TU ESPACIO DE SEGURIDAD</div>
           <h1 ref={heading} tabIndex={-1}>Inicia sesión</h1>
@@ -288,7 +293,7 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
             {loginNotice && <p role="status" className="cloud-saved">{loginNotice}</p>}
             <button type="submit" className="button button-primary full-width" disabled={!!busy}><span>{busy === 'login' ? 'Iniciando sesión…' : 'Iniciar sesión'}</span>{busy === 'login' ? <LoaderCircle className="spin" size={17} aria-hidden="true"/> : <ArrowRight size={17} aria-hidden="true"/>}</button>
           </form>
-          <button type="button" className="cloud-logout" disabled={!!busy} onClick={() => { setRecoveryRequest(true); setPassword(''); setLoginError(''); setRecoveryNotice(''); }}>Olvidé mi contraseña</button>
+          <button type="button" className="cloud-logout" disabled={!!busy||reportBusy} onClick={() => { setRecoveryRequest(true); setPassword(''); setLoginError(''); setRecoveryNotice(''); }}>Olvidé mi contraseña</button>
         </> : profileLoading || !ownProfile && !profileError ? <>
           <h1 ref={heading} tabIndex={-1}>Tu cuenta</h1><p className="cloud-loading" role="status"><LoaderCircle size={18} className="spin"/>Consultando tu perfil…</p>
         </> : ownProfile && !ownProfile.enabled ? <>
@@ -307,24 +312,26 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
             <button type="submit" className="button button-primary full-width" disabled={!!busy}>{busy === 'password' ? <LoaderCircle size={17} className="spin"/> : <LockKeyhole size={17}/>} {busy === 'password' ? 'Actualizando…' : 'Actualizar contraseña'}</button>
           </form>
         </> : section === 'workspace' && hasModules && !completingProfile && !workspaceChecked ? <><h1>Tu espacio de trabajo</h1><p className="cloud-loading" role="status"><LoaderCircle size={18} className="spin"/>Abriendo tus inspecciones…</p></> : section === 'workspace' && hasModules && !completingProfile && workspaceError ? <><h1>Tu espacio de trabajo</h1><p className="error-message cloud-message" role="alert">{workspaceError}</p><button type="button" className="button button-primary full-width" onClick={() => setRetry(value => value + 1)}>Reintentar</button></> : ownProfile ? <>
-          <div className="cloud-profile-heading"><h1 ref={heading} tabIndex={-1}>Mi perfil</h1><span className="account-enabled">{ownProfile.role === 'admin' ? 'Administrador' : 'Usuario'}</span></div>
+          {profileView ? <section className="profile-identity-hero"><LiquidGlassSurface tone="forest"/><div className="profile-identity-heading"><h1 ref={heading} tabIndex={-1}>Mi perfil</h1><span className="account-enabled">{ownProfile.role === 'admin' ? 'Administrador' : 'Usuario'}</span></div><ProfilePhotoPicker key={ownProfile.id} profile={ownProfile} disabled={!!busy} isCurrent={()=>sessionRef.current?.user.id===ownProfile.id} onBusyChange={setReportBusy} onChange={next=>setProfile(previous=>previous?.id===next.id?{...previous,avatar_path:next.avatar_path,avatar_revision:next.avatar_revision}:previous)}/><div className="profile-identity-details"><strong>{ownProfile.full_name}</strong><span>{ownProfile.email}</span><small>{[organizationLabel(ownProfile.job_title),organizationLabel(ownProfile.area),organizationLabel(ownProfile.management)].filter(Boolean).join(' · ')}</small></div></section> : <div className="cloud-profile-heading"><h1 ref={heading} tabIndex={-1}>Mi perfil</h1><span className="account-enabled">{ownProfile.role === 'admin' ? 'Administrador' : 'Usuario'}</span></div>}
           <p className="cloud-account-intro">{completingProfile ? 'Selecciona tu gerencia, área y puesto para comenzar. Este paso es obligatorio y se solicita una sola vez; al guardar entrarás a tu espacio de trabajo.' : 'Estos datos identificarán tu participación en las inspecciones.'}</p>
-          <form onSubmit={event => { event.preventDefault(); void save(); }}>
+          <form className={profileView ? "profile-details-panel" : undefined} onSubmit={event => { event.preventDefault(); if(!reportBusy)void save(); }}>
+            {profileView&&<h2>Datos personales</h2>}<div className={profileView?"profile-personal-fields":undefined}>
             <LockedEmailField label="Correo de tu cuenta" value={ownProfile.email}/>
-            <Field label="Nombres y apellidos" required hint="Escribe nombres y apellidos con sus iniciales en mayúscula.">{props => <input {...props} autoComplete="name" autoCapitalize="words" required maxLength={250} disabled={!!busy} value={form.full_name} onChange={event => changeField('full_name', event.target.value)}/>}</Field>
-            <ProfileOrganizationFields management={form.management} area={form.area} jobTitle={form.job_title} supported={ownProfile.management !== undefined} required={completingProfile} disabled={!!busy} onChange={value => { setForm(previous => ({ ...previous, management: value.management, area: value.area, job_title: value.jobTitle })); setSaved(false); setFormError(''); }}/>
+            <Field label="Nombres y apellidos" required>{props => <input {...props} autoComplete="name" autoCapitalize="words" required maxLength={250} disabled={!!busy||reportBusy} value={form.full_name} onChange={event => changeField('full_name', event.target.value)}/>}</Field>
+            </div>{profileView&&<h3 className="profile-work-heading">Información laboral</h3>}
+            <ProfileOrganizationFields management={form.management} area={form.area} jobTitle={form.job_title} supported={ownProfile.management !== undefined} required={completingProfile} disabled={!!busy||reportBusy} onChange={value => { setForm(previous => ({ ...previous, management: value.management, area: value.area, job_title: value.jobTitle })); setSaved(false); setFormError(''); }}/>
             {organizationPending && <p role={catalogState.error ? "alert" : "status"} className="cloud-account-hint">{catalogState.loading ? "Consultando las gerencias, áreas y puestos…" : catalogState.error || "La lista de gerencias, áreas y puestos está pendiente de configuración. Contacta a un administrador para completar tu perfil."}</p>}{catalogState.error && <button type="button" className="text-button" disabled={catalogState.loading} onClick={() => void refreshOrganizationCatalog(() => sessionRef.current?.user.id === userId).catch(() => {})}>Reintentar catálogo</button>}
             {formError && <p role="alert" className="error-message cloud-message">{formError}</p>}
             {saved && <p role="status" className="cloud-saved"><Check size={16}/>Perfil guardado en tu cuenta.</p>}
-            <button type="submit" className="button button-primary full-width" disabled={!!busy || organizationPending || !dirty && !completingProfile}>{busy === 'save' ? <LoaderCircle className="spin" size={17}/> : <Check size={17}/>} {busy === 'save' ? 'Guardando…' : completingProfile ? 'Guardar y continuar' : 'Guardar perfil'}</button>
+            <button type="submit" className="button button-primary full-width" disabled={!!busy || reportBusy || organizationPending || !dirty && !completingProfile}>{busy === 'save' ? <LoaderCircle className="spin" size={17}/> : <Check size={17}/>} {busy === 'save' ? 'Guardando…' : completingProfile ? 'Guardar y continuar' : 'Guardar perfil'}</button>
           </form>
-          {workspaceReady && hasModules && !completingProfile && <button type="button" className="button button-outline full-width cloud-enter-workspace" disabled={!!busy || dirty || !form.full_name.trim() || !form.area.trim()} onClick={() => setSection('workspace')}>Entrar al espacio de trabajo</button>}
+          {workspaceReady && hasModules && !completingProfile && <button type="button" className="button button-outline full-width cloud-enter-workspace" disabled={!!busy || reportBusy || dirty || !form.full_name.trim() || !form.area.trim()} onClick={() => setSection('workspace')}>Entrar al espacio de trabajo</button>}
         </> : <>
           <h1 ref={heading} tabIndex={-1}>No pudimos abrir tu perfil</h1>
           <p role="alert" className="error-message cloud-message">{profileError}</p>
           <button type="button" className="button button-primary full-width" disabled={!!busy} onClick={() => setRetry(value => value + 1)}>Reintentar</button>
         </>}
-        {session && <><button type="button" className="cloud-logout" disabled={!!busy} onClick={() => dirty ? setConfirmLeave('logout') : void logout()}>{busy === 'logout' ? <LoaderCircle className="spin" size={17}/> : <LogOut size={17}/>}Cerrar sesión en este dispositivo</button>{formError && !ownProfile?.enabled && <p role="alert" className="error-message cloud-message">{formError}</p>}</>}
+        {session && <><button type="button" className="cloud-logout" disabled={!!busy||reportBusy} onClick={() => dirty ? setConfirmLeave('logout') : void logout()}>{busy === 'logout' ? <LoaderCircle className="spin" size={17}/> : <LogOut size={17}/>}Cerrar sesión en este dispositivo</button>{formError && !ownProfile?.enabled && <p role="alert" className="error-message cloud-message">{formError}</p>}</>}
       </SignInCard>}
     </main>
     {confirmLeave && <Modal title={confirmLeave === 'return' ? '¿Volver al espacio de pruebas?' : '¿Cerrar sesión?'} onClose={() => setConfirmLeave(null)}><p className="modal-description">Tienes cambios sin guardar en tu perfil.</p><div className="modal-actions"><button className="button button-outline" onClick={() => setConfirmLeave(null)}>Seguir editando</button><button className="button button-primary" onClick={() => { const target = confirmLeave; setConfirmLeave(null); if (target === 'return') onReturn?.(); else void logout(); }}>{confirmLeave === 'return' ? 'Volver sin guardar' : 'Cerrar sesión sin guardar'}</button></div></Modal>}

@@ -2,7 +2,7 @@
 
 Extiende MASTER.md y las pautas de UI/UX Pro Max, diseño y componentes compartidos ya utilizadas en Yo Seguro. Se mantienen Manrope/DM Sans locales, Brand/Hortifrut, campos, botones, Modal, SignaturePad y Select de la plataforma.
 
-El acceso es una franja compacta con icono de extintor, título, subtítulo y flecha. El módulo usa tinta azul pizarra, superficies claras y un acento bronce para Extintores. Esta variación distingue la revisión de equipos sin convertir la entrada en otra portada dominante.
+El acceso es una de las dos tarjetas principales de Yo Seguro, con el mismo peso visual que Documentos de Seguridad y una ilustración propia de equipos. El módulo usa tinta azul pizarra, superficies claras y un acento bronce para Extintores. Esta variación distingue la revisión de equipos sin convertir la entrada en otra portada dominante.
 
 Tres tarjetas con iconos identifican Extintores, Lavaojos y Duchas lavaojos. La selección tiene texto y estado accesible, además del color; los formatos aún no disponibles lo explican expresamente. La ficha usa una lista de datos, evitando campos de edición innecesarios para quien inspecciona. La revisión anterior ocupa una tarjeta breve: fecha y estado. Los datos personales solo aparecen en el historial autorizado.
 

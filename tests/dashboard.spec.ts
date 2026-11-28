@@ -39,6 +39,7 @@ async function setup(page:Page,context:BrowserContext,admin=true,catalog?:Organi
    return route.fulfill({json:{state:'prepared',operation_id:body.p_operation,inspection:state.prepared.row}});
   }
   if(path==='/rest/v1/rpc/berry_admin_inspection')return route.fulfill({json:state.rows.find(row=>row.id===req.postDataJSON().p_id)});
+  if(path==='/rest/v1/rpc/berry_profile_photo_status')return route.fulfill({status:404,json:{code:'PGRST202'}});
   throw new Error(`Unexpected operation: ${req.method()} ${path}`);
  });
  await context.route('**/api/**',async route=>{
@@ -94,7 +95,7 @@ test('consulta y descargas de un informe ajeno cerrado no modifican el informe n
  await expect(page.getByRole('button',{name:/Guardar Avance|Enviar levantamiento|Aprobar levantamiento|Reintentar guardar Excel final/})).toHaveCount(0);
  const excel=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar Excel',exact:true}).click();expect((await excel).suggestedFilename()).toContain('ALMACÉN');
  const pdf=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar PDF',exact:true}).click();expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
- expect(state.paths.filter(path=>path.includes('/rpc/')).every(path=>['/rest/v1/rpc/berry_admin_dashboard','/rest/v1/rpc/berry_admin_inspection','/rest/v1/rpc/berry_schema_status'].includes(path))).toBe(true);
+ expect(state.paths.filter(path=>path.includes('/rpc/')).every(path=>['/rest/v1/rpc/berry_admin_dashboard','/rest/v1/rpc/berry_admin_inspection','/rest/v1/rpc/berry_schema_status','/rest/v1/rpc/berry_profile_photo_status'].includes(path))).toBe(true);
  await page.getByRole('button',{name:'Volver',exact:true}).click();await expect(page.locator('.dashboard-results tbody tr')).toHaveCount(3);
 });
 test('caché del panel mantiene los datos al cambiar de sección y un rechazo de permisos los retira',async({page,context})=>{
