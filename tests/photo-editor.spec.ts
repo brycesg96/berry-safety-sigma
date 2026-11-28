@@ -144,5 +144,5 @@ test('rectángulo, dibujo libre, resaltado, texto y giro permanecen editables al
  await page.getByRole('button',{name:'Girar imagen 90 grados',exact:true}).click();await page.getByRole('button',{name:'Guardar cambios',exact:true}).click();
  const dimension=await page.locator('.photo-full').evaluate(async(element:HTMLImageElement)=>{await element.decode();return[element.naturalWidth,element.naturalHeight];});expect(dimension).toEqual([400,600]);
  await page.getByRole('button',{name:'Editar imagen',exact:true}).click();await expect(page.locator('[data-shape-type]')).toHaveCount(4);await expect(page.getByRole('img',{name:'Lienzo de edición',exact:true})).toHaveAttribute('viewBox','0 0 400 600');
- await page.getByRole('dialog').screenshot({path:test.info().outputPath('editor-herramientas.png')});
+ await expect(page.getByRole('button',{name:'Guardar cambios',exact:true})).toBeInViewport();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.getByRole('dialog').screenshot({path:test.info().outputPath('editor-herramientas.png')});
 });
