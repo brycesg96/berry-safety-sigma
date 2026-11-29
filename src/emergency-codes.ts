@@ -1,4 +1,4 @@
-export type EmergencyCodePrefix = { prefix: string; allows_hyphen: boolean };
+export type EmergencyCodePrefix = { prefix: string; allows_hyphen: boolean; description?: string };
 
 // The last letter ends the prefix: T9J-834, CM-B663 and HPE-021-1 keep
 // their original identifiers. Never convert the numeric part to Number.
@@ -11,3 +11,7 @@ export const completeEmergencyCode=(value:string)=>{
  const parts=splitEmergencyCode(value);
  return !!parts&&/^[0-9]+(?:-[0-9]+)*$/.test(parts.number);
 };
+
+export type EmergencyIdentifierCatalog={prefixes:EmergencyCodePrefix[];enhanced:boolean};
+export type EmergencyVehicleIdentifier={code:string;description?:string};
+export const emergencyIdentifierKind=(equipment:{identifier_kind?:'code'|'plate'|null;placement_kind?:string})=>equipment.identifier_kind||(equipment.placement_kind?.trim().toLocaleLowerCase('es')==='camioneta'?'plate':'code');

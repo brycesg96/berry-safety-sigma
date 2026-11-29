@@ -2261,6 +2261,75 @@ test('prefix lookups keep distinct leading zeros and new inventory prefixes beco
  await db.query("update public.berry_emergency_equipment set enabled=false where code='NEW-0001'");assert.ok(!(await prefixCatalog()).rows[0].value.prefixes.some(item=>item.prefix==='NEW'));
 });
 
+
+const cartillaEquipment='ff000000-0000-4000-8000-000000000001',cartillaIds=['ff100000-0000-4000-8000-000000000001','ff100000-0000-4000-8000-000000000002','ff100000-0000-4000-8000-000000000003','ff100000-0000-4000-8000-000000000004'];
+const cartillaToken='a7'.repeat(32),cartillaFiles=[{id:'ff200000-0000-4000-8000-000000000001',role:'signature',name:'firma.png',mime:'image/png',size:100},{id:'ff200000-0000-4000-8000-000000000002',role:'photo',name:'Extintor completo',mime:'image/jpeg',size:100},{id:'ff200000-0000-4000-8000-000000000003',role:'photo',name:'Cartilla del extintor',mime:'image/jpeg',size:100}];
+let cartillaInput,cartillaTicket,cartillaSecond;
+const cartillaBegin=(id,input=cartillaInput,expected=1,modern=true)=>as('anon',null,`select public.berry_begin_emergency_inspection($1,$2,'extinguisher','CRT-001',$3,$4${modern?",'202611290034'":''}) value`,[id,cartillaToken,expected,input]);
+const cartillaFinish=id=>as('anon',null,'select public.berry_finish_emergency_inspection($1,$2) value',[id,cartillaToken]);
+const cartillaPublic=async code=>(await as('anon',null,"select public.berry_emergency_cartilla('extinguisher',$1) value",[code])).rows[0].value;
+const cartillaVisible=async paths=>(await as('anon',null,"select name from storage.objects where bucket_id='berry-emergency-evidence' and name=any($1)",[paths])).rows.map(row=>row.name);
+const cartillaStore=async ticket=>{for(const file of ticket.files)await as('anon',null,"insert into storage.objects(bucket_id,name,metadata)values('berry-emergency-evidence',$1,$2)",[file.path,{size:file.size,mimetype:file.mime}]);};
+test('cartilla upgrade is repeatable and preserves inventory, private history and existing upload payloads',async()=>{
+ const snapshot=async()=>JSON.stringify((await db.query("select (select jsonb_agg(to_jsonb(e)-'identifier_kind' order by id) from public.berry_emergency_equipment e) equipment,(select jsonb_agg(to_jsonb(i) order by id) from public.berry_emergency_inspections i) inspections,(select jsonb_agg(to_jsonb(p) order by id) from berry_private.emergency_permits p) permits")).rows);
+ const before=await snapshot(),sql=await readFile(new URL('../migrations/202611290034_emergency_cartilla.sql',import.meta.url),'utf8');await db.exec(sql);await db.exec(sql);assert.equal(await snapshot(),before);
+ assert.equal((await as('anon',null,"select public.berry_emergency_identifiers('extinguisher') value")).rows[0].value.version,'202611290034');assert.equal((await db.query("select public from storage.buckets where id='berry-emergency-evidence'")).rows[0].public,false);assert.equal((await db.query("select public.berry_emergency_status()->>'version' value")).rows[0].value,'202611270031');
+});
+test('plate search follows original equipment types, retains HPC and HPT, and returns no vehicle list without a search',async()=>{
+ await db.query("update public.berry_emergency_equipment set placement_kind='Camion',classification='VEHÍCULOS' where code='HPC-04'");
+ await db.query("update public.berry_emergency_equipment set placement_kind='Instalación' where code='HPC-004'");
+ for(const [code,type]of[['T9J-834','Camioneta'],['CCX-123','Camioneta'],['CCX-456','Camioneta'],['HPT-05','Tractor']])await db.query("insert into public.berry_emergency_equipment(id,kind,code,placement_kind,location,created_by,updated_by)values(gen_random_uuid(),'extinguisher',$1,$2,'Test',$3,$3) on conflict(code) do update set placement_kind=excluded.placement_kind",[code,type,photoUser]);
+ const catalog=(await as('anon',null,"select public.berry_emergency_identifiers('extinguisher') value")).rows[0].value;
+ assert.ok(!catalog.prefixes.some(row=>['T9J','CCX','PRUEBA'].includes(row.prefix)));assert.equal(catalog.prefixes.find(row=>row.prefix==='HPC').description,'Camiones · Instalaciones');assert.equal(catalog.prefixes.find(row=>row.prefix==='HPT').description,'Tractores');
+ const search=async query=>(await as('anon',null,"select public.berry_emergency_vehicle_identifiers('extinguisher',$1) value",[query])).rows[0].value.vehicles;
+ for(const query of ['',null,'C','%','__'])assert.deepEqual(await search(query),[]);
+ assert.deepEqual((await search('CCX')).map(row=>row.code),['CCX-123','CCX-456']);assert.equal((await search('t9j834'))[0].code,'T9J-834');assert.equal((await search('834'))[0].code,'T9J-834');assert.deepEqual(await search('HPT'),[]);
+ for(const item of await search('CCX'))assert.deepEqual(Object.keys(item).sort(),['code','description']);
+});
+test('only administrators explicitly classify new codes or plates without changing stable equipment codes',async()=>{
+ const args=['ff000000-0000-4000-8000-000000000002',0,{...emgData,code:'XYZ-007'},'plate'];
+ await denied(()=>as('anon',null,'select public.berry_save_emergency_equipment($1,$2,$3,$4)',args));await denied(()=>safetyAs('worker','select public.berry_save_emergency_equipment($1,$2,$3,$4)',args));
+ const row=(await safetyAs('admin','select public.berry_save_emergency_equipment($1,$2,$3,$4) value',args)).rows[0].value;assert.equal(row.identifier_kind,'plate');assert.equal(row.code,'XYZ-007');
+ const catalog=(await as('anon',null,"select public.berry_emergency_identifiers('extinguisher') value")).rows[0].value;assert.ok(!catalog.prefixes.some(row=>row.prefix==='XYZ'));
+ const vehicle=(await as('anon',null,"select public.berry_emergency_vehicle_identifiers('extinguisher','XYZ') value")).rows[0].value.vehicles;assert.equal(vehicle[0].code,'XYZ-007');
+ await assert.rejects(()=>safetyAs('admin','select public.berry_save_emergency_equipment($1,1,$2,$3)',[args[0],{...args[2],code:'CHANGED'},'code']),error=>error.message.includes('EQUIPMENT_CODE_IMMUTABLE'));
+});
+test('new public-photo inspections require the exact two equipment photos and at most 250 note characters',async()=>{
+ await db.query("insert into public.berry_emergency_equipment(id,kind,code,location,created_by,updated_by)values($1,'extinguisher','CRT-001','Taller',$2,$2)",[cartillaEquipment,photoUser]);
+ cartillaInput={...emgInput,worker_name:'Responsable Privado',employee_code:'LEGAJO-PRIVADO',inspection_date:'2026-11-25',notes:'a'.repeat(250),area_id:emgData.area_id,files:cartillaFiles};
+ await assert.rejects(()=>cartillaBegin(cartillaIds[3],{...cartillaInput,notes:'a'.repeat(251)}),error=>error.message.includes('INVALID_INSPECTION'));
+ await assert.rejects(()=>cartillaBegin(cartillaIds[3],{...cartillaInput,files:cartillaFiles.slice(0,2)}),error=>error.message.includes('INVALID_FILES'));
+ await assert.rejects(()=>cartillaBegin(cartillaIds[3],{...cartillaInput,files:cartillaFiles.map((f,index)=>index===2?{...f,name:'otra.jpg'}:f)}),error=>error.message.includes('INVALID_FILES'));
+ cartillaTicket=(await cartillaBegin(cartillaIds[0])).rows[0].value;assert.equal(cartillaTicket.public_photos,true);assert.equal(cartillaTicket.files.length,3);
+ const signature=cartillaTicket.files.find(file=>file.role==='signature');assert.ok(signature.path.includes(cartillaToken));
+ for(const photo of cartillaTicket.files.filter(file=>file.role==='photo')){assert.ok(photo.path.startsWith('published/'+cartillaIds[0]+'/'));assert.ok(!photo.path.includes(cartillaToken));}
+ await cartillaStore(cartillaTicket);assert.deepEqual(await cartillaVisible(cartillaTicket.files.map(file=>file.path)),[]);
+});
+test('receipt publishes only two equipment photos while signatures, personal information and receipt secrets stay private',async()=>{
+ await cartillaFinish(cartillaIds[0]);await cartillaFinish(cartillaIds[0]);const view=await cartillaPublic('CRT-001');assert.equal(view.latest.photos.length,2);assert.deepEqual(view.latest.photos.map(file=>file.name),['Extintor completo','Cartilla del extintor']);
+ const serialized=JSON.stringify(view);for(const secret of ['Responsable Privado','LEGAJO-PRIVADO',cartillaToken,'signature_path','worker_name','employee_code'])assert.ok(!serialized.includes(secret));
+ const visible=await cartillaVisible(cartillaTicket.files.map(file=>file.path));assert.equal(visible.length,2);assert.ok(visible.every(path=>path.startsWith('published/')));
+ await denied(()=>as('anon',null,'select * from public.berry_emergency_inspections'));
+ assert.equal((await as('authenticated',photoPeer,"select name from storage.objects where name=$1",[cartillaTicket.files[0].path])).rows.length,0);
+ await denied(()=>as('anon',null,'select public.berry_finish_emergency_inspection($1,$2)',[cartillaIds[0],'00'.repeat(32)]));
+ await denied(()=>as('anon',null,"insert into storage.objects(bucket_id,name,metadata)values('berry-emergency-evidence',$1,$2)",[cartillaTicket.files[1].path,{size:100,mimetype:'image/jpeg'}]));
+ assert.equal((await db.query("select berry_private.emergency_photo_public('published/------------------------------------/------------------------------------.jpg') value")).rows[0].value,false);
+});
+test('a newer inspection replaces public photos without exposing earlier photos or files from disabled equipment',async()=>{
+ const revision=(await db.query('select revision from public.berry_emergency_equipment where id=$1',[cartillaEquipment])).rows[0].revision;
+ cartillaSecond=(await cartillaBegin(cartillaIds[1],{...cartillaInput,inspection_date:'2026-11-26'},revision)).rows[0].value;await cartillaStore(cartillaSecond);await cartillaFinish(cartillaIds[1]);
+ assert.deepEqual(await cartillaVisible(cartillaTicket.files.map(file=>file.path)),[]);assert.equal((await cartillaVisible(cartillaSecond.files.map(file=>file.path))).length,2);assert.equal((await cartillaPublic('CRT-001')).latest.inspection_date,'2026-11-26');
+ await db.query('update public.berry_emergency_equipment set enabled=false where id=$1',[cartillaEquipment]);assert.equal(await cartillaPublic('CRT-001'),null);assert.deepEqual(await cartillaVisible(cartillaSecond.files.map(file=>file.path)),[]);await db.query('update public.berry_emergency_equipment set enabled=true where id=$1',[cartillaEquipment]);
+});
+test('legacy retries retain their original files and longer notes, while cartilla dates still follow official H precedence',async()=>{
+ const revision=(await db.query('select revision from public.berry_emergency_equipment where id=$1',[cartillaEquipment])).rows[0].revision;
+ const oldInput={...cartillaInput,inspection_date:'2026-11-24',notes:'x'.repeat(300),files:emgFiles};const original=(await cartillaBegin(cartillaIds[2],oldInput,revision,false)).rows[0].value;
+ const retry=(await cartillaBegin(cartillaIds[2],oldInput,revision)).rows[0].value;assert.equal(retry.public_photos,false);assert.deepEqual(retry.files,original.files);await cartillaStore(retry);await cartillaFinish(cartillaIds[2]);assert.deepEqual(await cartillaVisible(retry.files.map(file=>file.path)),[]);
+ for(const {code} of (await db.query("select code from public.berry_emergency_equipment where kind='extinguisher'")).rows){
+  const old=(await as('anon',null,"select public.berry_emergency_lookup('extinguisher',$1) value",[code])).rows[0].value,next=await cartillaPublic(code);assert.equal(next?.latest?.inspection_date,old?.latest?.inspection_date);assert.equal(next?.latest?.state,old?.latest?.state);assert.equal(next?.latest?.source,old?.latest?.source);
+ }
+});
+
 let failed;
 try {
   await setup();

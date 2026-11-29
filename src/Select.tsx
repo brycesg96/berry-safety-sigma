@@ -3,10 +3,10 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import './location-fields.css';
 
-export type SelectOption = { value: string; label: string; description?: string; group?: string };
+export type SelectOption = { value: string; label: string; description?: string; group?: string; searchResult?: boolean; searchOnly?: boolean };
 type Common = {
   id?: string; options: readonly SelectOption[]; placeholder?: string; disabled?: boolean; icon?: ReactNode;
-  searchable?: boolean; searchLabel?: string; className?: string; 'aria-label'?: string;
+  searchable?: boolean; searchLabel?: string; onSearchChange?: (query:string)=>void; loading?:boolean; emptyMessage?:string; className?: string; 'aria-label'?: string;
   'aria-invalid'?: boolean; 'aria-required'?: boolean; 'aria-describedby'?: string;
 };
 type Props = Common & ({ multiple?: false; value: string; onChange: (value: string) => void } | { multiple: true; value: string[]; onChange: (value: string[]) => void });
@@ -20,14 +20,14 @@ export function Select(props: Props) {
   const [open, setOpen] = useState(false), [active, setActive] = useState(0), [query, setQuery] = useState('');
   const [placement, setPlacement] = useState({ above: false, height: 280 });
   const typed = useRef({ text: '', at: 0 });
-  const choices = props.options.filter(option => normalize(`${option.label} ${option.description || ''} ${option.group || ''}`).includes(normalize(query)));
+  const choices = props.options.filter(option => option.searchResult ? !!normalize(query) : (!option.searchOnly || !!normalize(query)) && normalize(`${option.label} ${option.description || ''} ${option.group || ''}`).includes(normalize(query)));
   const selected = props.options.filter(option => values.includes(option.value));
   const selectionLabels = values.filter(Boolean).map(value => props.options.find(option => option.value === value)?.label || value);
   const selectedIndex = Math.max(0, choices.findIndex(option => values.includes(option.value)));
-  const blocked = props.disabled || (!props.options.length && !selectionLabels.length);
-  const close = () => { setOpen(false); setQuery(''); };
+  const blocked = props.disabled || (!props.options.length && !selectionLabels.length && !props.onSearchChange);
+  const close = () => { setOpen(false); setQuery(''); props.onSearchChange?.(''); };
   // Opening focuses only the non-text trigger; entering search is always explicit.
-  const show = (index = selectedIndex) => { if (!blocked) { trigger.current?.focus({ preventScroll: true }); setActive(index); setOpen(true); setQuery(''); typed.current = { text: '', at: 0 }; } };
+  const show = (index = selectedIndex) => { if (!blocked) { trigger.current?.focus({ preventScroll: true }); setActive(index); setOpen(true); setQuery(''); props.onSearchChange?.(''); typed.current = { text: '', at: 0 }; } };
   const choose = (index: number) => {
     const choice = choices[index]; if (!choice) return;
     if (props.multiple) props.onChange(values.includes(choice.value) ? values.filter(value => value !== choice.value) : [...values, choice.value]);
@@ -91,11 +91,11 @@ export function Select(props: Props) {
     </button>
     {props.multiple && <span id={summaryId} className="sr-only">{selectionLabels.join(', ') || props.placeholder}</span>}
     {open && <div className={`location-select-menu platform-select-menu ${placement.above ? 'opens-above' : ''}`} style={{ maxHeight: placement.height }}>
-      {props.searchable && <div className="platform-select-search"><Search size={16} aria-hidden="true"/><input ref={input} type="search" aria-label={props.searchLabel || 'Buscar opciones'} placeholder="Buscar…" value={query} autoComplete="off" aria-controls={listId} aria-activedescendant={choices.length ? `${listId}-${active}` : undefined} onChange={event => { setQuery(event.target.value); setActive(0); }} onKeyDown={keydown}/></div>}
+      {props.searchable && <div className="platform-select-search"><Search size={16} aria-hidden="true"/><input ref={input} type="search" aria-label={props.searchLabel || 'Buscar opciones'} placeholder="Buscar…" value={query} autoComplete="off" aria-controls={listId} aria-activedescendant={choices.length ? `${listId}-${active}` : undefined} onChange={event => { setQuery(event.target.value); setActive(0); props.onSearchChange?.(event.target.value); }} onKeyDown={keydown}/></div>}
       <div id={listId} role="listbox" aria-labelledby={id} aria-multiselectable={props.multiple || undefined} className="platform-select-options">
         {choices.map((option, index) => <Fragment key={option.value}>{option.group && option.group !== choices[index-1]?.group && <div className="platform-select-group-heading" role="presentation" aria-hidden="true">{option.group}</div>}<button type="button" role="option" tabIndex={-1} aria-label={option.group ? `${option.label} · ${option.group}` : undefined} data-value={option.value} id={`${listId}-${index}`} aria-selected={values.includes(option.value)} className={`location-select-option ${index === active ? 'is-active' : ''} ${!option.value ? 'is-placeholder' : ''}`} onMouseEnter={() => setActive(index)} onPointerDown={event => { if (event.pointerType === 'mouse') event.preventDefault(); }} onClick={() => choose(index)}><span>{option.label}{option.description && <small>{option.description}</small>}</span>{values.includes(option.value) && option.value && <Check size={16} aria-hidden="true"/>}</button></Fragment>)}
       </div>
-      {!choices.length && <p className="platform-select-empty" role="status">Sin resultados para esta búsqueda.</p>}
+      {!choices.length && <p className="platform-select-empty" role="status">{props.loading?'Buscando…':props.emptyMessage||'Sin resultados para esta búsqueda.'}</p>}
       {props.multiple && <div className="platform-select-footer"><button type="button" disabled={!props.value.length} onClick={() => { trigger.current?.focus({ preventScroll: true }); props.onChange([]); setQuery(''); }}>Limpiar selección</button><button type="button" onClick={() => { close(); trigger.current?.focus(); }}>Listo</button></div>}
     </div>}
   </div>;
