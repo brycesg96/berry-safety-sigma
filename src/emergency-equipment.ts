@@ -1,3 +1,4 @@
+import type { EmergencyCodePrefix } from './emergency-codes';
 import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseClient, supabaseConfig } from './supabase';
@@ -39,6 +40,12 @@ function failure(error:{code?:string;message?:string}){
  return new Error('No pudimos confirmar la operación. Conservamos la información para que puedas reintentar.');
 }
 export async function emergencyStatus(){const{data,error}=await publicClient().rpc('berry_emergency_status').abortSignal(AbortSignal.timeout(15000));if(error?.code==='PGRST202')return{ready:false,inventory:false};if(error)throw failure(error);return{ready:['202611250030','202611270031'].includes(data?.version),inventory:data?.version==='202611270031'};}
+export async function emergencyCodePrefixes(kind:EmergencyKind):Promise<EmergencyCodePrefix[]|null>{
+ const{data,error}=await publicClient().rpc('berry_emergency_code_prefixes',{p_kind:kind}).abortSignal(AbortSignal.timeout(15000));
+ if(error?.code==='PGRST202')return null;if(error)throw failure(error);
+ if(data?.version!=='202611290033'||!Array.isArray(data.prefixes)||data.prefixes.some((item:EmergencyCodePrefix)=>!item||typeof item.prefix!=='string'||!item.prefix||item.prefix.length>79||typeof item.allows_hyphen!=='boolean'))throw new Error('No pudimos comprobar los prefijos del inventario.');
+ return data.prefixes;
+}
 export async function emergencyReady(){return(await emergencyStatus()).ready;}
 export function emergencyYearLabel(value:number|null|undefined,raw?:string|null,allowFuture=false){
  const current=Number(new Intl.DateTimeFormat('en',{timeZone:'America/Lima',year:'numeric'}).format(new Date()));

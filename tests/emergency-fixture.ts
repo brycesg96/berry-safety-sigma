@@ -1,3 +1,4 @@
+import { splitEmergencyCode } from '../src/emergency-codes';
 import type { BrowserContext, Page } from '@playwright/test';
 import {mockSafety,safetyActor,safetyArea,safetyManagement} from './safety-fixture';
 import type { EmergencyEquipment, EmergencyInspection, EmergencyLegacyRecord, EmergencyState } from '../src/emergency-equipment';
@@ -6,11 +7,17 @@ export const emergencyId='ed000000-0000-4000-8000-000000000001';
 export function equipment(patch:Partial<EmergencyEquipment>={}):EmergencyEquipment{return{id:emergencyId,kind:'extinguisher',code:'EXT-001',area_id:safetyArea,management_id:safetyManagement,area_name:'Mantenimiento',management_name:'Operaciones',location:'Taller principal · Piso 1',serial_number:'SERIE-001',brand:'Marca de prueba',agent:'PQS',capacity:'6 kg',manufacture_year:2024,expiry_month:'2027-11',last_hydro_date:'2024-11-01',next_hydro_date:'2029-11-01',enabled:true,revision:1,...patch};}
 export async function mockEmergency(context:BrowserContext,admin=false,inventory=false){
  const safety=await mockSafety(context,admin);
- const state={safety,ready:true,inventory,equipment:[equipment()],inspections:[] as EmergencyInspection[],legacy:[] as EmergencyLegacyRecord[],permits:new Map<string,any>(),files:new Map<string,Buffer>(),requests:[] as {path:string;authorization:string;body:any;query:string}[],uploads:0,submits:0,begins:0,failReceipt:false,loseStorageReply:false,failUploadAt:0,delays:new Map<string,number>(),settled:0};
+ const state={safety,ready:true,inventory,codePrefixes:true,failPrefixes:false,equipment:[equipment()],inspections:[] as EmergencyInspection[],legacy:[] as EmergencyLegacyRecord[],permits:new Map<string,any>(),files:new Map<string,Buffer>(),requests:[] as {path:string;authorization:string;body:any;query:string}[],uploads:0,submits:0,begins:0,failReceipt:false,loseStorageReply:false,failUploadAt:0,delays:new Map<string,number>(),settled:0};
  await context.route(`${origin}/**`,async route=>{
   const req=route.request(),url=new URL(req.url()),path=decodeURIComponent(url.pathname),body=req.method()==='POST'&&req.headers()['content-type']?.includes('application/json')?req.postDataJSON():null,authorization=req.headers()['authorization']||'';
   if(!path.includes('emergency'))return route.fallback();
   state.requests.push({path,authorization,body,query:url.search});
+  if(path.endsWith('/berry_emergency_code_prefixes')){
+   if(!state.codePrefixes)return route.fulfill({status:404,json:{code:'PGRST202'}});
+   if(state.failPrefixes)return route.fulfill({status:503,json:{message:'Sin conexión'}});
+   const prefixes=new Map<string,boolean>();for(const row of state.equipment){const parts=splitEmergencyCode(row.code);if(row.enabled&&row.kind===body.p_kind&&parts?.number)prefixes.set(parts.prefix,!!prefixes.get(parts.prefix)||parts.number.includes('-'));}
+   return route.fulfill({json:{version:'202611290033',prefixes:[...prefixes].sort(([a],[b])=>a.localeCompare(b)).map(([prefix,allows_hyphen])=>({prefix,allows_hyphen}))}});
+  }
   if(path.endsWith('/berry_emergency_status'))return route.fulfill(state.ready?{json:{version:state.inventory?'202611270031':'202611250030',public_submission:true}}:{status:404,json:{code:'PGRST202'}});
   if(path.endsWith('/berry_emergency_lookup')){const code=body.p_code.trim().toUpperCase(),normalize=(value:string)=>value.replace(/[-\s]+/g,''),found=state.equipment.find(row=>(state.inventory?normalize(row.code)===normalize(code):row.code===code)&&row.kind===body.p_kind&&row.enabled),delay=state.delays.get(code)||0;if(delay)await new Promise(resolve=>setTimeout(resolve,delay));const latest=found?state.inspections.filter(row=>row.equipment_id===found.id).sort((a,b)=>b.inspection_date.localeCompare(a.inspection_date)||b.created_at.localeCompare(a.created_at))[0]:null,legacy=found?state.legacy.find(row=>row.equipment_id===found.id):null;const oldState:Record<string,EmergencyState>={OPERATIVO:'operational',VENCIDO:'expired',USADO:'used',DESPRESURIZADO:'depressurized',SOBREPRESURIZADO:'overpressurized',DESHABILITADO:'disabled'};const last=latest&&(!legacy?.official_date||latest.inspection_date>=legacy.official_date)?{inspection_date:latest.inspection_date,state:latest.state}:legacy?.official_date?{inspection_date:legacy.official_date,state:oldState[legacy.state_original]||null,state_label:legacy.state_original,source:'legacy',date_column:'H'}:null;try{return await route.fulfill({json:found?{equipment:found,latest:last}:null});}finally{state.settled++;}}
 
@@ -40,4 +47,4 @@ export async function mockEmergency(context:BrowserContext,admin=false,inventory
  });
  return state;
 }
-export async function openPublicReview(page:Page){await page.goto('./?acceso=sin-cuenta');await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await page.getByRole('heading',{name:'¡Yo Reviso!',exact:true}).waitFor();await page.getByRole('textbox',{name:'Código del equipo',exact:true}).waitFor();}
+export async function openPublicReview(page:Page){await page.goto('./?acceso=sin-cuenta');await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await page.getByRole('heading',{name:'¡Yo Reviso!',exact:true}).waitFor();await page.getByRole('combobox',{name:'Prefijo del equipo',exact:true}).waitFor();}

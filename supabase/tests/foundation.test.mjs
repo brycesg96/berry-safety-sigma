@@ -2234,6 +2234,33 @@ test('disabled and password-pending accounts cannot upload or publish profile ph
  await denied(()=>photoStore(op));
 });
 
+
+const prefixCatalog=(role='anon',id=null,kind='extinguisher')=>as(role,id,'select public.berry_emergency_code_prefixes($1) value',[kind]);
+test('equipment prefix migration is repeatable and leaves inventory and inspections unchanged',async()=>{
+ const snapshot=async()=>JSON.stringify((await db.query("select (select jsonb_agg(to_jsonb(e) order by id) from public.berry_emergency_equipment e) equipment,(select jsonb_agg(to_jsonb(i) order by id) from public.berry_emergency_inspections i) inspections")).rows);
+ const before=await snapshot(),sql=await readFile(new URL('../migrations/202611290033_emergency_code_prefixes.sql',import.meta.url),'utf8');await db.exec(sql);await db.exec(sql);assert.equal(await snapshot(),before);
+ assert.equal((await prefixCatalog()).rows[0].value.version,'202611290033');assert.equal((await db.query("select public.berry_emergency_status()->>'version' value")).rows[0].value,'202611270031');
+});
+test('public prefixes preserve embedded digits and omit codes without numbers without exposing inventory detail',async()=>{
+ for(const code of ['HPC-04','HPC-004','HPE-021-1','CM-B663','T9J-834','F8Z-732','PRUEBA','HIDDEN-999'])await db.query("insert into public.berry_emergency_equipment(id,kind,code,location,created_by,updated_by,enabled)values(gen_random_uuid(),'extinguisher',$1,'Test',$2,$2,$3)",[code,photoUser,code!=='HIDDEN-999']);
+ const value=(await prefixCatalog()).rows[0].value;assert.deepEqual(Object.keys(value).sort(),['prefixes','version']);
+ const items=value.prefixes;for(const item of items){assert.deepEqual(Object.keys(item).sort(),['allows_hyphen','prefix']);assert.equal(typeof item.allows_hyphen,'boolean');}
+ for(const prefix of ['HPC','HPE','CM-B','T9J','F8Z'])assert.ok(items.some(item=>item.prefix===prefix));
+ assert.equal(items.find(item=>item.prefix==='HPE').allows_hyphen,true);assert.equal(items.find(item=>item.prefix==='HPC').allows_hyphen,false);assert.ok(!items.some(item=>['PRUEBA','HIDDEN'].includes(item.prefix)));
+ assert.deepEqual((await prefixCatalog('authenticated',photoUser)).rows[0].value,value);
+ assert.equal((await prefixCatalog('anon',null,'not-a-kind')).rows[0].value.prefixes.length,0);
+ await denied(()=>as('anon',null,'select * from public.berry_emergency_equipment'));
+ assert.equal((await db.query("select count(*)::int count from public.berry_emergency_equipment where code='PRUEBA'")).rows[0].count,1);
+});
+test('prefix lookups keep distinct leading zeros and new inventory prefixes become available automatically',async()=>{
+ const lookup=async code=>(await as('anon',null,"select public.berry_emergency_lookup('extinguisher',$1) value",[code])).rows[0].value;
+ const short=await lookup('HPC-04'),long=await lookup('HPC-004');assert.notEqual(short.equipment.id,long.equipment.id);assert.equal(short.equipment.code,'HPC-04');assert.equal(long.equipment.code,'HPC-004');assert.equal(await lookup('HPC-4'),null);
+ assert.equal((await lookup('CM-B-663')).equipment.code,'CM-B663');assert.equal((await lookup('HPE-021-1')).equipment.code,'HPE-021-1');
+ await db.query("insert into public.berry_emergency_equipment(id,kind,code,location,created_by,updated_by)values(gen_random_uuid(),'extinguisher','NEW-0001','Test',$1,$1)",[photoUser]);
+ assert.ok((await prefixCatalog()).rows[0].value.prefixes.some(item=>item.prefix==='NEW'));
+ await db.query("update public.berry_emergency_equipment set enabled=false where code='NEW-0001'");assert.ok(!(await prefixCatalog()).rows[0].value.prefixes.some(item=>item.prefix==='NEW'));
+});
+
 let failed;
 try {
   await setup();
