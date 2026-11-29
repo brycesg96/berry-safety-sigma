@@ -1,3 +1,4 @@
+import { DatePicker } from './components/ui/apple-calendar-picker';
 import { createPortal } from 'react-dom';
 import { AccountDirectory } from './AccountDirectory';
 import { readAccounts } from './accounts';
@@ -140,7 +141,7 @@ function CorrectionForm({ inspection, observationId, actor, owner, recipient, sh
     <div className="correction-layout correction-workspace">
     {showCorrectionAuthor && <div className="correction-author"><Field label="Responsable del Levantamiento" required>{props => <input {...props} value={saved && (locked || !valueDirty) ? correctionAuthorName(inspection,saved,directory||readAccounts()) : recipient ? actor.name : ''} readOnly aria-readonly="true" placeholder="Aún no se ha registrado un levantamiento" title="Persona que registró el levantamiento con su cuenta."/>}</Field></div>}
     <div className="correction-action"><Field label="Acción realizada" required>{props => <textarea {...props} rows={3} maxLength={5000} value={value.action} readOnly={locked || busy} onChange={e => update('action', e.target.value)} placeholder="Detalla cómo se corrigió el hallazgo."/>}</Field></div>
-    <div className="correction-date-panel"><div className="correction-metadata"><Field label="Fecha de Cierre" required>{props => <input {...props} type="date" value={value.date} readOnly={locked || busy} onChange={e => update('date', e.target.value)}/>}</Field></div></div>
+    <div className="correction-date-panel"><div className="correction-metadata"><Field label="Fecha de Cierre" required>{props => <DatePicker {...props} value={value.date} readOnly={locked || busy} onChange={date => update('date', date)}/>}</Field></div></div>
     <section className="correction-attachments" aria-label="Evidencias del levantamiento">
     <div className="evidence-label"><span>Registro fotográfico del levantamiento</span><span>{value.photos.length} / 8</span></div>
     <div className="followup-evidence">{value.photos.map(p => <div key={p.id}><button aria-label={`Ver levantamiento ${p.name}`} onClick={() => setEditingPhoto(p)}><img src={p.data} alt={p.name} loading="lazy"/></button>{!locked && <button className="photo-remove" aria-label={`Quitar evidencia ${p.name}`} disabled={busy} onClick={() => update('photos', value.photos.filter(x => x.id !== p.id))}><X size={13}/></button>}</div>)}

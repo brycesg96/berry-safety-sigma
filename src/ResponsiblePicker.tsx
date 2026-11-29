@@ -2,8 +2,9 @@ import { useOrganizationCatalog } from './useOrganizationCatalog';
 import { areaDisplayName, areaNomenclature, organizationDetails } from './organization';
 import { organizationLabel } from './organization-label';
 import { useContext, useEffect, useId, useState } from 'react';
-import { LoaderCircle, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { Field, LockedEmailField } from './components';
+import { Avatar } from './Avatar';
 import { searchDirectory } from './directory';
 import type { DirectoryPerson } from './directory';
 import { readAccounts } from './accounts';
@@ -59,8 +60,9 @@ export function ResponsiblePicker({ value, onChange, error, excludedIds, exclude
         }
         if (event.key === 'Enter' && active >= 0 && available[active]) { event.preventDefault(); choose(available[active]); }
       }} /></div>
-      {searching && <div className="directory-dropdown"><div id={listId} role="listbox" aria-label="Personas del directorio" aria-busy={state === 'loading'}>{available.map((p, i) => <button type="button" tabIndex={-1} role="option" id={`${listId}-${i}`} aria-selected={active === i} key={p.id} onMouseDown={e => e.preventDefault()} onClick={() => choose(p)} className={active === i ? 'highlighted' : ''}><strong>{p.name}</strong><span>{p.email}{purpose === 'receive' && p.area ? ` · ${areaDisplayName(p)}` : ''}</span></button>)}</div>
-        {state === 'loading' && <p role="status"><LoaderCircle size={14} className="spin" />Buscando personas…</p>}
+      {searching && <div className="directory-dropdown">
+        {state === 'loading' && <div className="directory-loading" role="status"><span className="directory-loading-label">Buscando personas…</span><div className="directory-loading-rows" aria-hidden="true">{[0, 1, 2].map(row => <div className="directory-person-skeleton" key={row}><span className="directory-skeleton-avatar"/><div className="directory-skeleton-text"><span/><span/></div></div>)}</div></div>}
+        <div id={listId} role="listbox" aria-label="Personas del directorio" aria-busy={state === 'loading'}>{state === 'ready' && available.map((p, i) => <button type="button" tabIndex={-1} role="option" id={`${listId}-${i}`} aria-selected={active === i} key={p.id} onMouseDown={e => e.preventDefault()} onClick={() => choose(p)} className={active === i ? 'highlighted' : ''}><Avatar name={p.name} userId={p.id} email={p.email} size={32} className="directory-person-avatar"/><div className="directory-person-text"><strong>{p.name}</strong><span>{p.email}{purpose === 'receive' && p.area ? ` · ${areaDisplayName(p)}` : ''}</span></div></button>)}</div>
         {state === 'unconfigured' && <p role="status">El directorio de cuentas aún no está conectado. El administrador debe habilitarlo para seleccionar responsables.</p>}
         {state === 'ready' && !available.length && <p role="status">No hay personas disponibles con ese nombre.</p>}
         {state === 'error' && <p role="alert">No se pudo consultar el directorio. <button type="button" className="text-button" onMouseDown={e => e.preventDefault()} onClick={() => setRetry(n => n + 1)}>Reintentar</button></p>}

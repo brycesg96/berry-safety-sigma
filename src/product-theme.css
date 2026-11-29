@@ -115,8 +115,6 @@ button,input,textarea{touch-action:manipulation}
 .app-shell .platform-select-search input,.cloud-account-page .platform-select-search input{font-size:14px;min-height:44px}
 .cloud-account-page .dashboard-table-scroll{scrollbar-gutter:stable}
 .cloud-account-page .dashboard-chart :is(p,li){font-size:13px;line-height:1.7;color:var(--berry-secondary)}
-.validation-summary{padding:16px 18px;margin:0 0 20px;border:1px solid #d9b6a9;border-left:4px solid #b04e3d;border-radius:11px;background:#fff8f3;color:#823628;font-size:14px;line-height:1.65}
-.validation-summary strong{display:block;margin-bottom:6px}.validation-summary ul{padding-left:20px;margin:0}.validation-summary a{color:#823628;text-decoration:underline;text-underline-offset:3px}
 .form-guidance{font-size:12px;line-height:1.7;color:var(--berry-secondary);margin:0 0 22px}
 .loading-panel{padding:24px;border:1px solid var(--berry-border);border-radius:14px;background:#fff;min-height:170px}
 .loading-panel>p{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--berry-secondary)}
@@ -147,7 +145,7 @@ button,input,textarea{touch-action:manipulation}
  .app-shell .followup-actions,.app-shell .followup-downloads{flex-wrap:wrap;gap:10px}.app-shell .followup-actions>.button{flex:1 1 auto}
 }
 @media(max-width:360px){.app-shell .closing-text-unfavorableCause textarea{min-height:440px}.app-shell .closing-text-closingRemarks textarea{min-height:280px}}
-@media print{.loading-panel,.validation-summary{display:none}}
+@media print{.loading-panel{display:none}}
 
 .safety-documents{min-width:0}.safety-private{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;padding:9px 12px;border-radius:24px;font-size:12px;color:#355b43;background:#e9f2e6;border:1px solid #cbdcc6}
 .safety-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);align-items:start;gap:24px;margin-bottom:28px}

@@ -1,7 +1,9 @@
+import { DatePicker } from './components/ui/apple-calendar-picker';
 import { AccountDirectory } from './AccountDirectory';
 import type { DemoAccount } from './accounts';
 import { LiquidGlassSurface } from './components/ui/liquid-glass';
 import { WorkspacePageHeader } from './WorkspaceUI';
+import { LoadingState } from './LoadingState';
 import { CompliancePanel } from './CompliancePanel';
 import { ReminderSettings } from './ReminderSettings';
 import { useOrganizationCatalog } from './useOrganizationCatalog';
@@ -35,6 +37,7 @@ export function InspectionDashboard({ actor, cache, isCurrent, onBusyChange }: {
   const peopleLabels = useRef({ inspectors: new Map<string, SelectOption>(), responsibles: new Map<string, SelectOption>() });
   const [deleting, setDeleting] = useState<DashboardRow | null>(null), [message, setMessage] = useState('');
   const [editing, setEditing] = useState(false);
+  const [openingReport, setOpeningReport] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [detail, setDetail] = useState<Inspection | null>(null);
   const [detailPeople,setDetailPeople]=useState<DemoAccount[]>([]);
   const detailBusy = useCallback((value: boolean) => { working.current = value; setBusy(value); onBusyChange(value); }, [onBusyChange]);
@@ -94,11 +97,14 @@ export function InspectionDashboard({ actor, cache, isCurrent, onBusyChange }: {
   }
   async function openReport(id: string, format?: 'excel' | 'pdf') {
     await action(async () => {
-      const report = await loadDashboardInspection(id, actor.id);
-      if (!live.current || !current.current()) return;
-      if (format === 'excel') await exportExcel(report, { readOnly: true });
-      else if (format === 'pdf') await exportPdf(report);
-      else { setDetail(report); window.scrollTo({ top: 0 }); }
+      if (!format) { setOpeningReport(true); window.scrollTo({ top: 0 }); }
+      try {
+        const report = await loadDashboardInspection(id, actor.id);
+        if (!live.current || !current.current()) return;
+        if (format === 'excel') await exportExcel(report, { readOnly: true });
+        else if (format === 'pdf') await exportPdf(report);
+        else { setDetail(report); window.scrollTo({ top: 0 }); }
+      } finally { if (live.current) setOpeningReport(false); }
     });
   }
   async function removeReport() {
@@ -118,6 +124,7 @@ export function InspectionDashboard({ actor, cache, isCurrent, onBusyChange }: {
     setRows(old => { const next = old.map(row => row.id === updated.id ? { ...snapshot, identityLinks: row.identityLinks } : row); cache.current = { actorId: actor.id, rows: next, updatedAt: new Date().toISOString() }; return next; });
     setDetail(updated); setEditing(false); setRetry(value => value + 1); window.scrollTo({ top: 0 });
   };
+  if (openingReport || loading && !updatedAt) return <section className="inspection-dashboard"><WorkspacePageHeader title="Gestión de Inspecciones" description="Consulta los registros, revisa su avance y descarga el consolidado." eyebrow="ADMINISTRACIÓN / SEGUIMIENTO" icon={<BarChart3/>}/><LoadingState label={openingReport ? 'Abriendo la inspección…' : 'Consultando registros…'}/></section>;
   if (detail && editing) return <AdminInspectionEditor key={detail.id} inspection={detail} actor={actor} isCurrent={isCurrent} onCancel={() => { setEditing(false); void loadDashboardInspection(detail.id, actor.id).then(report => { if (live.current && current.current()) setDetail(report); }).catch(problem => { if (live.current) { setDetail(null); setError(problem.message); } }); }} onSaved={saved} onBusyChange={detailBusy}/>;
   if (detail) return <section className="inspection-dashboard">{error && <p className="notice notice-error" role="alert">{error}</p>}<AccountDirectory.Provider value={detailPeople}><FollowUp key={detail.id} inspection={detail} actor={{ id: actor.id, name: actor.full_name, email: actor.email, area: actor.area, jobTitle: actor.job_title, role: 'admin', enabled: actor.enabled }} readOnly externalBusy={busy} onChange={setDetail} onBack={() => { setError(''); setDetail(null); }} onBusyChange={detailBusy} onEdit={() => setEditing(true)} onArchiveRetry={detail.archiveEditOperation ? () => void action(async () => { const updated = await finishAdminEdit({ inspectionId: detail.id, operationId: detail.archiveEditOperation! }, actor.id); if (live.current && current.current()) saved(updated); }) : undefined}/></AccountDirectory.Provider></section>;
   const monthMaximum = Math.max(1, ...metrics.months.map(([, count]) => count)), areaMaximum = Math.max(1, ...metrics.areas.map(area => area.count)), managementMaximum = Math.max(1, ...metrics.managements.map(management => management.count));
@@ -128,7 +135,7 @@ export function InspectionDashboard({ actor, cache, isCurrent, onBusyChange }: {
     <div className="dashboard-kpis" aria-label="Estadísticas de los resultados"><Metric label="Inspecciones" value={metrics.total} icon={<ClipboardList/>}/><Metric label="Inspecciones cerradas" value={metrics.closed} icon={<CheckCheck/>}/><Metric label="Observaciones pendientes" value={metrics.pending} icon={<BarChart3/>}/><Metric label="Cierres vencidos" value={metrics.overdue} icon={<TriangleAlert/>}/></div>
     <div className="dashboard-filters"><h2><Search size={19}/>Filtrar inspecciones</h2><div className="dashboard-filter-grid">
       <Field label="Número de registro">{props => <input {...props} value={filters.code} onChange={e => update('code', e.target.value)} placeholder="IH-2026-001" maxLength={100}/>}</Field>
-      <Field label="Desde">{props => <input {...props} type="date" value={filters.from} onChange={e => update('from', e.target.value)}/>}</Field><Field label="Hasta">{props => <input {...props} type="date" value={filters.to} onChange={e => update('to', e.target.value)}/>}</Field>
+      <Field label="Desde">{props => <DatePicker {...props} value={filters.from} onChange={date => update('from', date)}/>}</Field><Field label="Hasta">{props => <DatePicker {...props} value={filters.to} onChange={date => update('to', date)}/>}</Field>
       <Field label="Inspector">{props => <Select {...props} multiple searchable searchLabel="Buscar inspectores" value={filters.inspector} onChange={value => update('inspector', value)} placeholder="Todos los inspectores" options={options.inspectors}/>}</Field>
       <Field label="Gerencia">{props => <Select {...props} searchable searchLabel="Buscar gerencias" value={filters.management} onChange={value => update('management', value)} options={[{value:'',label:'Todas las gerencias'}, ...options.managements]}/>}</Field>
       <Field label="Área">{props => <Select {...props} searchable searchLabel="Buscar áreas" value={filters.area} onChange={value => update('area', value)} options={[{value:'',label:'Todas las áreas'}, ...options.areas]}/>}</Field>

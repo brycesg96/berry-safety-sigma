@@ -1,8 +1,9 @@
+import { DatePicker } from './components/ui/apple-calendar-picker';
 import { Avatar } from './Avatar';
 import SafetyDocuments from './SafetyDocuments';
 import { WorkspacePageHeader, WorkspaceStateFilters } from './WorkspaceUI';
 import { LoadingState } from './LoadingState';
-import { ValidationSummary } from './ValidationSummary';
+import { SendProgress } from './OperationCard';
 import { SaveButton } from './SaveButton';
 import { ContainerScroll } from './components/ui/container-scroll-animation';
 import { KineticSidebar } from './components/ui/sterling-gate-kinetic-navigation';
@@ -116,6 +117,9 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
   usePendingChanges(draftDirty || saveState === 'saving');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState('');
+  const openingRequest = useRef(false);
+  const [localSendStage, setLocalSendStage] = useState<number | null>(null);
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<Evidence | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Inspection | null>(null);
@@ -247,7 +251,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
   }, [canCreate, canReceive, view]);
 
   useEffect(() => exit.setBeforeLeave(async () => {
-    if (busy || photoBusy) throw new Error('Espera a que termine el envío o el archivo antes de cerrar la sesión.');
+    if (busy || photoBusy || openingRequest.current) throw new Error('Espera a que termine el envío o el archivo antes de cerrar la sesión.');
     if (hasPendingChanges() && !allowUnsavedExit.current) throw new Error(unsavedMessage);
   }), [exit.setBeforeLeave, busy, photoBusy, view, save, draft]);
 
@@ -308,7 +312,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
     setErrors({}); patch('step', target);
   };
   const canNavigate = async () => {
-    if (saving.current || busy || photoBusy) { setToast('Espera a que termine la operación en curso.'); return false; }
+    if (saving.current || busy || photoBusy || openingRequest.current) { setToast('Espera a que termine la operación en curso.'); return false; }
     if (navigationDecision.current) return false;
     if (draftDirty) return new Promise<boolean>(resolve => {
       navigationDecision.current = resolve;
@@ -378,26 +382,37 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
     window.addEventListener('berry-cloud-inspections-changed', refresh);
     return () => { active = false; clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('berry-cloud-inspections-changed', refresh); };
   }, [cloud?.actorId, loaded, view, busy, account.id]);
+  const beginOpening = (label: string) => {
+    if (openingRequest.current) return false;
+    openingRequest.current = true;
+    setOpening(label); setBusy(true); setMenuOpen(false); top();
+    return true;
+  };
+  const finishOpening = () => { openingRequest.current = false; setOpening(''); setBusy(false); };
   const showList = async () => {
     if (!await canNavigate()) return;
+    if (!beginOpening('Consultando tus inspecciones…')) return;
     try { await refreshInspections(); setView('list'); setMenuOpen(false); top(); } catch { setToast('No pudimos consultar tus inspecciones. Revisa tu conexión.'); }
+    finally { finishOpening(); }
   };
   const showReceived = async () => {
     if (!canReceive) return;
     if (!await canNavigate()) return;
+    if (!beginOpening('Consultando tus inspecciones asignadas…')) return;
     try { await refreshInspections(); setView('received'); setMenuOpen(false); top(); } catch { setToast('No pudimos consultar tus inspecciones asignadas. Revisa tu conexión.'); }
+    finally { finishOpening(); }
   };
   const openFollowUp = async (item: Inspection, origin: 'list' | 'received') => {
-    setBusy(true);
+    if (!beginOpening('Abriendo la inspección…')) return;
     try { const report = cloud && item.evidenceDeferred ? await loadCloudInspection(item, account.id) : item; if (activeIdRef.current !== account.id) return; setFollowUp(report); setFollowUpOrigin(origin); setView('followup'); setMenuOpen(false); top(); }
     catch (problem) { setToast(problem instanceof Error ? problem.message : 'No pudimos abrir el informe.'); }
-    finally { setBusy(false); }
+    finally { finishOpening(); }
   };
   const resumeDraft = async (item: Inspection) => {
-    setBusy(true);
+    if (!beginOpening('Abriendo el borrador…')) return;
     try { const report = cloud && item.evidenceDeferred ? await loadCloudInspection(item, account.id) : item; if (activeIdRef.current !== account.id) return; savedKeys.current.set(report.id, inspectionEditKey(report)); setSaveState(report.pendingManualSave ? 'error' : 'saved'); setDraft(report); setView('editor'); setErrors({}); top(); }
     catch (problem) { setToast(problem instanceof Error ? problem.message : 'No pudimos abrir el borrador.'); }
-    finally { setBusy(false); }
+    finally { finishOpening(); }
   };
   const updateFollowUp = (item: Inspection) => {
     setFollowUp(item);
@@ -406,16 +421,19 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
     if (draft.id === item.id) setDraft(item);
   };
   const sendInspection = async () => {
-    setBusy(true);
+    if (busy) return;
+    setLocalSendStage(0); setBusy(true);
     try {
       const saved = await save(draft);
       if (!saved) throw new Error('No se pudo confirmar el guardado. La inspección no se ha enviado.');
+      setLocalSendStage(1);
       const sent = await deliverInspection(saved, account.id);
+      setLocalSendStage(2);
       rememberInspectionTexts(sent);
       setDraft(sent); setModal(null); await refreshInspections(); openFollowUp(sent, 'list');
       setToast('Inspección disponible en la cuenta destinataria de este navegador. No se envió correo.');
     } catch (error) { setToast(error instanceof Error ? error.message : 'No se pudo enviar la inspección.'); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setLocalSendStage(null); }
   };
   const addPhotos = async (o: Observation, files: FileList | null) => {
     if (!files?.length) return;
@@ -505,7 +523,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
 
       <main id="main-content" className="main-content" ref={contentRef}>
         {storageError && view === 'editor' && <div className="notice notice-error" role="alert"><Info size={19} /><div><strong>No se pudo confirmar el guardado del borrador.</strong><p>{cloud ? 'Revisa tu conexión. Si lo editaste en otro dispositivo, abre la versión guardada antes de continuar.' : 'Comprueba el espacio y los permisos del navegador. Mantén esta pestaña abierta para conservar los datos.'}</p></div><button className="text-button" disabled={saveState === 'saving' || !!photoBusy} onClick={() => void save(draft)}>Guardar</button>{cloud && <button className="text-button" onClick={() => setModal('reload')}>Abrir versión guardada</button>}</div>}
-        {view === 'documents' && cloud ? <SafetyDocuments key={account.id} actor={account.id} account={account} admin={isAdmin} onBusyChange={setBusy}/> : view === 'followup' && followUp ? <FollowUp inspection={followUp} actor={account} showCorrectionAuthor={followUpOrigin !== 'received'} onChange={updateFollowUp} onBusyChange={setBusy} onBack={() => void (followUpOrigin === 'received' ? showReceived() : showList())}/> : view === 'received' ? <>
+        {opening || !loaded && ['editor', 'list', 'received'].includes(view) ? <LoadingState label={opening || 'Consultando tus inspecciones…'}/> : view === 'documents' && cloud ? <SafetyDocuments key={account.id} actor={account.id} account={account} admin={isAdmin} onBusyChange={setBusy}/> : view === 'followup' && followUp ? <FollowUp inspection={followUp} actor={account} showCorrectionAuthor={followUpOrigin !== 'received'} onChange={updateFollowUp} onBusyChange={setBusy} onBack={() => void (followUpOrigin === 'received' ? showReceived() : showList())}/> : view === 'received' ? <>
           <WorkspacePageHeader title="Buzón de Inspecciones" description="Atiende tus observaciones y acompaña su cierre." eyebrow="INSPECCIONES ASIGNADAS A TI" icon={<Mail/>} stepsLabel="Qué puedes hacer en tu buzón" steps={['Revisa tus informes','Adjunta evidencias','Envía tus correcciones']}/>
           {!cloud && <div className="notice"><Info size={18}/><p>Prueba local: los informes aparecen al cambiar entre cuentas en este navegador. El estado del correo se consulta en cada informe. La sincronización de levantamientos entre dispositivos sigue pendiente.</p></div>}
           <WorkspaceStateFilters className="received-filters" label="Estado de los informes a mi cargo" value={receivedFilter} onChange={setReceivedFilter} options={inboxPriorities.map(({value,label})=>{const Icon=inboxIcons[value];return {value,label,icon:<Icon aria-hidden="true"/>,count:received.filter(item=>matchesPriority(item,value)).length};})}/>
@@ -514,7 +532,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
         </> : view === 'editor' && !loaded ? <LoadingState label="Abriendo tus inspecciones…"/> : view === 'editor' ? <div className="inspection-editor">
           <div className="page-heading"><div><div className="eyebrow inspection-start" ref={editorStartRef}><span />SEGURIDAD INDUSTRIAL Y GESTIÓN MEDIO AMBIENTAL</div><div className="title-row"><h1>Nueva inspección</h1><span className="draft-badge"><span />Borrador</span></div><p>{stepDescriptions[draft.step][0]}</p></div><SaveButton className="button button-outline save-exit" phase={saveState === 'saving' ? 'pending' : saveState === 'error' ? 'error' : saveState === 'saved' && !draftDirty ? 'success' : 'idle'} disabled={!loaded || saveState === 'saving' || busy || !!photoBusy} onClick={() => void save(draft)}/></div>
           {draftDirty && <p className="inspection-unsaved-notice" role="status"><span><strong>Tienes cambios pendientes.</strong> Pulsa <strong>Guardar</strong> para conservarlos antes de salir.</span></p>}
-          <Stepper step={draft.step} names={stepNames} onStep={goToStep} /><ValidationSummary errors={errors} root={contentRef}/>
+          <Stepper step={draft.step} names={stepNames} onStep={goToStep} />
           <div className="content-layout"><div className="form-column">
             <div className="form-card liquid-glass-card" data-motion-key={draft.step}><LiquidGlassSurface/>
               <div className="form-card-heading"><div><span className="card-eyebrow">PASO {String(draft.step + 1).padStart(2, '0')} DE 05</span><div className="form-heading-title-row"><h2>{['INFORMACIÓN GENERAL', 'RESULTADO DE LA INSPECCIÓN', 'RESUMEN DE OBSERVACIONES', 'CIERRE DE LA INSPECCIÓN', 'REVISIÓN FINAL'][draft.step]}</h2>{draft.step === 0 && <InspectionCodeBadge draft={draft} preview={cloud ? registrationPreview : undefined}/>}</div><p>{stepDescriptions[draft.step][1]}</p></div>{draft.step !== 0 && <span className="heading-icon">{draft.step === 1 ? <Camera size={25} /> : draft.step === 4 ? <FileCheck2 size={25} /> : <FileText size={25} />}</span>}</div>
@@ -526,7 +544,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
                 {draft.observations.map((o, i) => <section key={o.id} className="observation-card" ref={element => { if (element) observationRefs.current.set(o.id, element); else observationRefs.current.delete(o.id); }}><div className="observation-heading"><span className="observation-index">{String(i + 1).padStart(2, '0')}</span><h3>Observación {i + 1}</h3><Badge severity={o.severity} /><button className="icon-button delete-button" aria-label={`Eliminar observación ${i + 1}`} onClick={() => { patch('observations', draft.observations.filter(item => item.id !== o.id)); }}><Trash2 size={17} /></button></div>
                   <div className="observation-layout"><div className="observation-texts"><Field label="Descripción" required error={errors[`description-${o.id}`]}>{props => <textarea {...props} spellCheck lang="es-PE" rows={3} maxLength={5000} placeholder="Describe la condición o el acto identificado. Sé concreto: qué sucede y dónde." value={o.description} onChange={e => changeObservation(o.id, { description: e.target.value })} />}</Field>
                   <Field label="Acción a tomar" required error={errors[`action-${o.id}`]}>{props => <textarea {...props} spellCheck lang="es-PE" rows={2} maxLength={5000} placeholder="¿Qué acción se debe realizar para corregirlo?" value={o.correctiveAction} onChange={e => changeObservation(o.id, { correctiveAction: e.target.value })} />}</Field>
-                  </div><div className="observation-details"><fieldset className="field"><legend>Nivel de riesgo<span className="required">*</span></legend><div className="severity-options">{(['baja', 'media', 'alta'] as const).map(s => <button type="button" key={s} aria-pressed={o.severity === s} className={`severity-choice severity-${s} ${o.severity === s ? 'chosen' : ''}`} onClick={() => changeObservation(o.id, { severity: s })}><span />{s === 'alta' ? 'Alta' : s === 'media' ? 'Media' : 'Baja'}{o.severity === s && <Check size={12} />}</button>)}</div></fieldset><Field label="Fecha de Cierre" required error={errors[`date-${o.id}`]}>{props => <input {...props} type="date" value={o.dueDate} onChange={e => changeClosingDate(o.id, e.target.value)} />}</Field>
+                  </div><div className="observation-details"><fieldset className="field"><legend>Nivel de riesgo<span className="required">*</span></legend><div className="severity-options">{(['baja', 'media', 'alta'] as const).map(s => <button type="button" key={s} aria-pressed={o.severity === s} className={`severity-choice severity-${s} ${o.severity === s ? 'chosen' : ''}`} onClick={() => changeObservation(o.id, { severity: s })}><span />{s === 'alta' ? 'Alta' : s === 'media' ? 'Media' : 'Baja'}{o.severity === s && <Check size={12} />}</button>)}</div></fieldset><Field label="Fecha de Cierre" required error={errors[`date-${o.id}`]}>{props => <DatePicker {...props} value={o.dueDate} onChange={date => changeClosingDate(o.id, date)} />}</Field>
                   <div className="evidence-label"><span>Evidencia fotográfica</span><span>{o.photos.length} / 8</span></div>
                   <div className="photos-grid">{o.photos.map((photo, pi) => <div className="photo-thumb" key={photo.id}><button className="photo-preview" aria-label={`Ver foto ${pi + 1} de observación ${i + 1}`} onClick={() => setPreviewPhoto(photo)}><img src={photo.data} alt={`Evidencia ${pi + 1}: ${photo.name}`} /></button><button className="photo-remove" aria-label={`Eliminar foto ${pi + 1} de observación ${i + 1}`} onClick={() => changeObservation(o.id, { photos: o.photos.filter(p => p.id !== photo.id) })}><X size={13} /></button></div>)}{o.photos.length < 8 && <label className={`upload-zone ${o.photos.length ? 'upload-small' : ''} ${photoBusy === o.id ? 'upload-busy' : ''}`}>{photoBusy === o.id ? <LoaderCircle className="spin" size={24} /> : <ImagePlus size={24} />}<strong>{photoBusy === o.id ? 'Procesando fotos…' : 'Añadir fotos'}</strong>{!o.photos.length && <span>Desde tu cámara o galería · JPG, PNG o WebP, hasta 15 MB</span>}<input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={photoBusy !== null} aria-label={`Añadir fotos a observación ${i + 1}`} onChange={e => { void addPhotos(o, e.target.files); e.target.value = ''; }} /></label>}</div>
                   </div></div>
@@ -565,7 +583,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
           <WorkspacePageHeader title="Mis inspecciones" description="Cada registro, un paso hacia un trabajo más seguro." eyebrow="INSPECCIONES CREADAS POR TI" icon={<ClipboardList/>} stepsLabel="Qué puedes hacer en tus inspecciones" steps={['Registra inspecciones','Revisa correcciones','Acompaña el cierre']} actions={canCreate&&<button className="button button-primary" onClick={()=>void startNew()}><Plus size={17}/>Nueva inspección</button>}/>
           <WorkspaceStateFilters className="list-stats inspection-list-stats" label="Filtrar inspecciones por estado" announceCounts value={filter} onChange={setFilter} options={listStates.map(state=>({...state,count:listCounts[state.value]}))}/>
           <div className="list-card liquid-glass-card workspace-collection"><LiquidGlassSurface/><div className="list-toolbar inspection-list-toolbar"><div className="search-box"><Search size={18} aria-hidden="true"/><input aria-label="Buscar inspecciones" placeholder="Buscar por instalación, por área, responsable" value={query} onChange={e => setQuery(e.target.value)} /></div><div className="inspection-date-filter"><CalendarDays size={18} aria-hidden="true"/><Select aria-label="Filtrar por fecha de inspección" value={dateFilter} onChange={value => setDateFilter(value as InspectionDateFilter)} options={[{value:'all',label:'Todas las fechas'},{value:'today',label:'Hoy'},{value:'week',label:'Esta semana'},{value:'month',label:'Este mes'},{value:'last30',label:'Últimos 30 días'},{value:'custom',label:'Rango de fechas'}]}/></div><button type="button" className="text-button clear-inspection-filters" disabled={!query && filter === 'all' && dateFilter === 'all'} onClick={() => { setFilter('all'); setDateFilter('all'); setDateFrom(''); setDateTo(''); setQuery(''); }}>Limpiar filtros</button></div>
-          {dateFilter === 'custom' && <div className="inspection-date-range"><Field label="Desde">{props => <input {...props} type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)}/>}</Field><Field label="Hasta">{props => <input {...props} type="date" value={dateTo} onChange={event => setDateTo(event.target.value)}/>}</Field><p className={invalidDateRange ? 'error-message' : 'field-hint'} role={invalidDateRange ? 'alert' : undefined}>{invalidDateRange ? 'La fecha inicial debe ser anterior o igual a la fecha final.' : 'Se utiliza la fecha en que se realizó la inspección.'}</p></div>}
+          {dateFilter === 'custom' && <div className="inspection-date-range"><Field label="Desde">{props => <DatePicker {...props} value={dateFrom} onChange={date => setDateFrom(date)}/>}</Field><Field label="Hasta">{props => <DatePicker {...props} value={dateTo} onChange={date => setDateTo(date)}/>}</Field><p className={invalidDateRange ? 'error-message' : 'field-hint'} role={invalidDateRange ? 'alert' : undefined}>{invalidDateRange ? 'La fecha inicial debe ser anterior o igual a la fecha final.' : 'Se utiliza la fecha en que se realizó la inspección.'}</p></div>}
 
           <div className="inspection-list">{visibleInspections.map(item => <div className="inspection-list-row" data-inspection-state={inspectionClosed(item)?'closed':needsReview(item)?'review':item.delivery?'pending':'draft'} key={item.id}><div className="list-building"><Building2 size={23} /></div><div className="inspection-list-info"><strong className="list-inspected-area">{item.area || item.facility || 'Inspección sin título'}</strong><span className="list-responsibles">{item.responsibles.map(person => person.name.trim()).filter(Boolean).join(', ') || 'Responsable sin asignar'}</span><span className="list-responsible-areas">{responsibleAreas(item, accounts) || 'Área del responsable sin registrar'}</span><small>{formatDate(item.date)} · {formatInspectionTime(item.inspectionTime, item.inspectionPeriod) || 'Hora sin registrar'} — {item.observations.length} {item.observations.length === 1 ? 'observación' : 'observaciones'}</small><span className="registration-list-code">{confirmedInspectionCode(item) ? `Número de registro: ${confirmedInspectionCode(item)}` : 'Número de registro: pendiente de envío'}</span></div><span className={`list-status ${inspectionClosed(item) || item.status === 'ready' ? 'status-ready' : ''}`}>{workflowLabel(item)}</span><button className="button button-outline" disabled={!canCreate && !item.delivery} onClick={() => { if (item.delivery) { openFollowUp(item, 'list'); return; } void resumeDraft(item); }}>{item.delivery ? 'Revisar informe' : item.status === 'ready' ? 'Ver informe' : 'Continuar'}<ArrowRight size={15} /></button>{canCreate && !item.delivery && <button className="icon-button delete-button" aria-label={`Eliminar inspección ${item.area || item.facility || 'sin título'}`} onClick={() => setDeleteTarget(item)}><Trash2 size={17} /></button>}</div>)}</div>
           {visibleInspections.length === 0 && <div className="empty-list"><ContainerScroll titleComponent={<><h3>No encontramos inspecciones</h3><p>{canCreate ? 'Prueba con otra búsqueda o crea una nueva inspección.' : 'Prueba con otra búsqueda o consulta tus accesos con el administrador.'}</p></>}> <Search size={32} /></ContainerScroll></div>}</div>
@@ -593,7 +611,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
         <button type="button" className="button button-outline full-width profile-logout" disabled={busy || photoBusy !== null} onClick={() => { setModal(null); exit.request(); }}><LogOut size={17} aria-hidden="true"/>Cerrar sesión</button>
       </div>
     </Modal>}
-    {modal === 'send' && <Modal title="Enviar inspección" onClose={() => !busy && setModal(null)}><div className="send-illustration"><Mail size={34}/></div><h3 className="centered">Enviar informe a los responsables</h3><div className="send-recipients">{draft.responsibles.map(r => <div key={r.id}><Mail size={16}/><span><strong>{r.name}</strong><small>{r.email}</small></span></div>)}</div><ReportSendForm inspection={draft} actorId={account.id} onBusyChange={setBusy} onSave={async () => { const saved = await save(draft); if (!saved) throw new Error('No se pudo confirmar el guardado. La inspección no se ha enviado.'); return saved; }} onPrepare={() => deliverInspection(completeInspectionCause(draft), account.id)} onChange={sent => { if (activeIdRef.current !== sent.ownerId) return; setDraft(sent); setModal(null); void refreshInspections().catch(() => {}); openFollowUp(sent, 'list'); setToast(sent.emailDelivery?.state === 'accepted' ? cloud ? 'Informe guardado y envío aceptado por el servicio de correo.' : 'Make aceptó el informe y el Excel. Confirma Outlook en el historial de Make.' : 'Informe guardado. El envío por correo no está confirmado.'); }}/>{!cloud && <details className="local-delivery-option"><summary>Compartir solo en este navegador</summary><p>Disponible en las cuentas destinatarias de este navegador. Esta opción no envía correo.</p><button className="button button-outline full-width" disabled={busy} onClick={() => void sendInspection()}>{busy ? <LoaderCircle className="spin" size={16}/> : <Send size={16}/>}Enviar a destinatarios de prueba</button><p className="send-status"><Info size={14}/>No se ha enviado ningún correo.</p></details>}</Modal>}
+    {modal === 'send' && <Modal title="Enviar inspección" onClose={() => !busy && setModal(null)}>{!busy && <><div className="send-illustration"><Mail size={34}/></div><h3 className="centered">Enviar informe a los responsables</h3><div className="send-recipients">{draft.responsibles.map(r => <div key={r.id}><Mail size={16}/><span><strong>{r.name}</strong><small>{r.email}</small></span></div>)}</div></>}{localSendStage !== null ? <SendProgress stage={localSendStage}/> : <ReportSendForm inspection={draft} actorId={account.id} onBusyChange={setBusy} onSave={async () => { const saved = await save(draft); if (!saved) throw new Error('No se pudo confirmar el guardado. La inspección no se ha enviado.'); return saved; }} onPrepare={() => deliverInspection(completeInspectionCause(draft), account.id)} onChange={sent => { if (activeIdRef.current !== sent.ownerId) return; setDraft(sent); setModal(null); void refreshInspections().catch(() => {}); openFollowUp(sent, 'list'); setToast(sent.emailDelivery?.state === 'accepted' ? cloud ? 'Informe guardado y envío aceptado por el servicio de correo.' : 'Make aceptó el informe y el Excel. Confirma Outlook en el historial de Make.' : 'Informe guardado. El envío por correo no está confirmado.'); }}/>}{!cloud && !busy && <details className="local-delivery-option"><summary>Compartir solo en este navegador</summary><p>Disponible en las cuentas destinatarias de este navegador. Esta opción no envía correo.</p><button className="button button-outline full-width" disabled={busy} onClick={() => void sendInspection()}>{busy ? <LoaderCircle className="spin" size={16}/> : <Send size={16}/>}Enviar a destinatarios de prueba</button><p className="send-status"><Info size={14}/>No se ha enviado ningún correo.</p></details>}</Modal>}
     {previewPhoto && <PhotoViewer photo={previewPhoto} onClose={() => setPreviewPhoto(null)} onSave={!draft.delivery && draft.observations.some(o => o.photos.some(p => p.id === previewPhoto.id)) ? async photo => {
       const updated = { ...draft, observations: draft.observations.map(o => ({ ...o, photos: o.photos.map(p => p.id === photo.id ? photo : p) })), updatedAt: new Date().toISOString(), status: 'draft' as const };
       setDraft(updated); setPreviewPhoto(photo);

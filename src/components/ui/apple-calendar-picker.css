@@ -1,0 +1,46 @@
+.berry-date-control{position:relative;width:100%;min-width:0}
+.berry-date-control>input{width:100%;padding-right:43px!important;cursor:pointer}
+.berry-date-control>input::-webkit-calendar-picker-indicator{opacity:0;pointer-events:none;width:0;padding:0;margin:0}
+.berry-date-control>input[readonly]{cursor:default}
+.berry-date-trigger{position:absolute;top:50%;right:5px;display:grid;place-items:center;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:9px;background:transparent;color:var(--safety-text-secondary,#53664f)}
+.berry-date-trigger:hover:enabled{background:var(--safety-selected,#e7edda);color:var(--safety-action,#244b38)}
+.berry-date-trigger:disabled{cursor:default;opacity:.45}
+.berry-date-trigger:focus-visible{outline:2px solid var(--safety-action,#244b38);outline-offset:-2px}
+.modal.berry-calendar-modal{width:min(340px,calc(100vw - 28px));max-width:340px;padding:18px;border:1px solid var(--safety-border,#dfe3d5);border-radius:24px;background:var(--safety-surface,#fff);box-shadow:0 22px 70px #183f3229;overflow:visible}
+.berry-calendar-modal .modal-header{margin-bottom:12px;gap:10px}
+.berry-calendar-modal .modal-header h2{font-size:12px;font-weight:500;color:var(--safety-text-secondary,#53664f)}
+.berry-calendar-modal .modal-header>.icon-button{width:32px;height:32px;min-height:32px;border-radius:50%}
+.berry-calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:18px}
+.berry-calendar-period{display:flex;align-items:center;gap:5px;min-width:0;flex:1}
+.berry-calendar-period>.location-select:first-child{min-width:0;flex:1}.berry-calendar-period>.location-select:last-child{width:78px;flex-shrink:0}
+:root .berry-calendar-period .location-select-trigger{min-height:36px;padding:7px 6px;gap:3px;font-size:13px;font-weight:650;border-color:transparent;background:transparent;color:var(--safety-action,#244b38)}
+.berry-calendar-period .location-select-chevron{width:12px;height:12px}
+.berry-calendar-period .location-select-value{overflow-wrap:normal;white-space:nowrap}
+.berry-calendar-period .location-select-menu{width:160px;max-width:calc(100vw - 48px)}
+.berry-calendar-period>.location-select:last-child .location-select-menu{left:auto;right:0;width:130px}
+.berry-calendar-arrows{display:flex;gap:2px;flex-shrink:0}
+.berry-calendar-arrows>button{display:grid;place-items:center;width:32px;height:36px;border-radius:50%;color:var(--safety-action,#244b38)}
+.berry-calendar-arrows>button:hover:enabled{background:var(--safety-selected,#e7edda)}
+.berry-calendar-arrows>button:disabled{opacity:.3;cursor:default}
+.berry-calendar-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.berry-calendar-weekdays,.berry-calendar-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));justify-items:center;gap:3px}
+.berry-calendar-weekdays{margin-bottom:9px}.berry-calendar-weekdays>span{font-size:10px;font-weight:600;color:var(--safety-text-secondary,#53664f);line-height:24px}
+.berry-calendar-week{margin-bottom:4px}
+.berry-calendar-week>button,.berry-calendar-week>span{display:grid;place-items:center;width:36px;height:36px;max-width:100%;min-width:0;border:1px solid transparent;border-radius:50%;font-size:14px;font-weight:500;line-height:1;color:var(--safety-action,#244b38);font-variant-numeric:tabular-nums}
+.berry-calendar-week>button:hover:enabled{background:var(--safety-selected,#e7edda)}
+.berry-calendar-week>button.is-today{border-color:var(--safety-field-border,#bdcbb6);font-weight:700}
+.berry-calendar-week>button.is-selected,.berry-calendar-week>button.is-selected:hover{background:var(--safety-action,#244b38);color:#fff;font-weight:650;box-shadow:0 3px 8px #183f321a}
+.berry-calendar-week>button:focus-visible{outline:2px solid var(--safety-action,#244b38);outline-offset:2px}
+.berry-calendar-week>button:disabled{opacity:.25;cursor:default}
+.berry-calendar-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:6px 0}
+.berry-calendar-months>button{min-height:44px;border:1px solid transparent;border-radius:13px;font-size:13px;font-weight:600;color:var(--safety-action,#244b38)}
+.berry-calendar-months>button:hover:enabled{background:var(--safety-selected,#e7edda)}
+.berry-calendar-months>button[aria-pressed=true]{background:var(--safety-action,#244b38);color:#fff}
+.berry-calendar-months>button:disabled{opacity:.3;cursor:default}
+.berry-calendar-footer{display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--safety-border,#dfe3d5)}
+.berry-calendar-footer>button{min-height:36px;padding:7px 10px;border-radius:8px;font-size:12px;font-weight:600;color:var(--safety-action,#244b38)}
+.berry-calendar-footer>button:hover:enabled{background:var(--safety-selected,#e7edda)}
+.berry-calendar-footer>button:disabled{opacity:.4;cursor:default}
+@media(prefers-reduced-motion:no-preference){.berry-calendar-week>button,.berry-date-trigger{transition:background-color 140ms ease,color 140ms ease}.berry-calendar-modal{animation:berry-calendar-enter 160ms ease-out}}
+@keyframes berry-calendar-enter{from{opacity:0;transform:translateY(5px) scale(.98)}to{opacity:1;transform:none}}
+@media(max-width:359px){.modal.berry-calendar-modal{padding:15px}.berry-calendar-heading{gap:3px}.berry-calendar-period{gap:0}.berry-calendar-period>.location-select:last-child{width:70px}.berry-calendar-weekdays,.berry-calendar-week{gap:1px}}

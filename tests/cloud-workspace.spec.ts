@@ -290,6 +290,39 @@ test('listas consultan metadatos por bloques y descargan evidencias solo al abri
  await openEditor(page);await expect(page.locator('.photo-thumb img')).toBeVisible();expect(state.paths.some(path=>path.startsWith('/storage/v1/object/berry-evidence/'))).toBe(true);
 });
 
+test('la consulta y la apertura de un borrador esperan los datos reales sin mostrar resultados vacíos',async({page,context})=>{
+ const state=stateOf();await mock(context,state,author);await login(page,author);
+ const draft=await page.evaluate(async author=>{const {newInspection,newObservation}=await import('/src/model.ts');const d=newInspection({name:'Ana Inspectora',email:'ana@example.com',accountId:author,storage:'cloud'}),o=newObservation('2026-11-20');return {...d,area:'Borrador de consulta lenta',step:1,observations:[{...o,description:'Hallazgo conservado',photos:[{id:crypto.randomUUID(),name:'evidencia.png',data:'',dataRef:`${d.id}/foto.png`}]}]};},author);
+ state.rows.set(draft.id,{id:draft.id,author_id:author,data:draft,revision:1,updated_at:new Date().toISOString(),workflow:'draft'});state.files.set('berry-evidence/'+draft.observations[0].photos[0].dataRef,png.buffer);
+ let releaseList!:()=>void,releasePhoto!:()=>void;
+ const listReady=new Promise<void>(resolve=>{releaseList=resolve;}),photoReady=new Promise<void>(resolve=>{releasePhoto=resolve;});
+ await context.route(`${project}/rest/v1/berry_inspections?*`,async route=>{await listReady;await route.fallback();});
+ try{
+  await page.locator('.sidebar-nav').getByRole('button',{name:'Mis inspecciones',exact:true}).click();
+  await expect(page.locator('.operation-card')).toContainText('Consultando tus inspecciones');await expect(page.getByRole('heading',{name:'No encontramos inspecciones',exact:true})).toHaveCount(0);
+  releaseList();await expect(page.locator('.inspection-list-row')).toContainText(draft.area);await expect(page.locator('.operation-card')).toHaveCount(0);
+  await context.route(`${project}/storage/v1/object/**`,async route=>{await photoReady;await route.fallback();});
+  await page.locator('.inspection-list-row').getByRole('button',{name:'Continuar',exact:true}).click();
+  await expect(page.locator('.operation-card')).toContainText('Abriendo el borrador');await expect(page.getByRole('textbox',{name:'Descripción',exact:true})).toHaveCount(0);
+  releasePhoto();await expect(page.getByRole('textbox',{name:'Descripción',exact:true})).toHaveValue('Hallazgo conservado');await expect(page.locator('.operation-card')).toHaveCount(0);expect(state.saves).toBe(0);expect(state.sends).toBe(0);
+ }finally{releaseList();releasePhoto();}
+});
+
+test('el envío mantiene la carga hasta la respuesta y recupera el control tras un fallo sin duplicar el informe',async({page,context})=>{
+ const state=stateOf();await mock(context,state,author);await login(page,author);
+ const draft=await page.evaluate(async({author,recipient})=>{const {newInspection,newObservation}=await import('/src/model.ts');const d=newInspection({name:'Ana Inspectora',email:'ana@example.com',accountId:author,storage:'cloud'}),o=newObservation('2026-12-01');return {...d,areaLocation:undefined,area:'Taller de envío lento',facility:'Fundo',type:'Planeada',inspectionTime:'09:30',inspectionPeriod:'AM',objective:'Revisar condiciones seguras.',unfavorableCause:'Falta de señalización.',closingRemarks:'Corregir la señalización.',step:4,responsibles:[{id:recipient,personId:recipient,name:'Bruno Responsable',email:'bruno@example.com'},{id:author,personId:author,name:'Ana Inspectora',email:'ana@example.com'}],observations:[{...o,description:'Falta señalización.',correctiveAction:'Colocar señales.'}]};},{author,recipient});
+ state.rows.set(draft.id,{id:draft.id,author_id:author,data:draft,revision:1,updated_at:new Date().toISOString(),workflow:'draft'});await page.reload();await openEditor(page);
+ let release!:()=>void,attempts=0;const responseReady=new Promise<void>(resolve=>{release=resolve;});
+ await context.route('**/api/reports/send',async route=>{attempts++;if(attempts>1)return route.fallback();await responseReady;await route.fulfill({status:503,json:{ok:false,message:'Servicio temporalmente no disponible.'}});});
+ try{
+  await page.getByRole('button',{name:'Enviar inspección',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Enviar inspección',exact:true});await dialog.getByRole('button',{name:'Enviar informe por correo',exact:true}).click();
+  await expect.poll(()=>attempts).toBe(1);await expect(dialog.locator('.operation-card')).toContainText('Solicitando el envío');await expect(dialog.locator('.operation-steps>.is-complete')).toHaveCount(1);await expect(dialog.getByRole('button',{name:'Enviar informe por correo',exact:true})).toHaveCount(0);await expect(dialog).toBeFocused();
+  await page.keyboard.press('Escape');await expect(dialog).toBeVisible();expect(state.sends).toBe(0);expect(state.rows.get(draft.id)!.code).toBeUndefined();
+  release();await expect(dialog.getByRole('alert')).toContainText('Servicio temporalmente no disponible.');await expect(dialog.locator('.operation-card')).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Enviar informe por correo',exact:true})).toBeEnabled();
+  await dialog.getByRole('button',{name:'Enviar informe por correo',exact:true}).click();await expect(page.locator('.followup-heading')).toContainText('IH-2026-001');expect(attempts).toBe(2);expect(state.sends).toBe(1);expect(state.rows.size).toBe(1);
+ }finally{release();}
+});
+
 test('Guardar sin conexión conserva el borrador por usuario y sincroniza al recuperar internet',async({page,context})=>{
  const state=stateOf();await mock(context,state,author);await enter(page,author);
  await context.setOffline(true);await page.getByRole('textbox',{name:'Objetivo de la inspección interna',exact:true}).fill('Trabajo guardado desde el campo sin internet.');

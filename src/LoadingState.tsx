@@ -1,4 +1,4 @@
-import { LoaderCircle } from 'lucide-react';
+import { OperationCard } from './OperationCard';
 export function LoadingState({ label }: { label: string }) {
- return <div className="loading-panel" role="status" aria-live="polite"><p><LoaderCircle size={18} className="spin" aria-hidden="true"/>{label}</p><div className="loading-skeleton" aria-hidden="true"><span/><span/><span/></div></div>;
+ return <div className="operation-screen"><OperationCard title="Preparando tu información" description="La vista se abrirá en cuanto termine la consulta." steps={[label, 'Mostrar la información']} preview/></div>;
 }

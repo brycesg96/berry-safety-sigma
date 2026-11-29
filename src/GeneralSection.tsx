@@ -1,3 +1,4 @@
+import { DatePicker } from './components/ui/apple-calendar-picker';
 import { useOrganizationCatalog } from './useOrganizationCatalog';
 import { ORGANIZATION_CATALOG } from './organization-catalog';
 import { OrganizationFields } from './OrganizationFields';
@@ -42,7 +43,7 @@ export function GeneralSection({ draft, errors, patch }: { draft: Inspection; er
   const currentLocation = location && { ...location, siteId: selectedSite?.id, zoneId: selectedZone?.id, ...(managedLocations ? { installationPending: !installationReady } : {}) };
   const physicalOptions = (kind: 'site' | 'zone' | 'installation', parent?: string) => activeLocations.filter(node => node.kind === kind && (kind === 'site' || !!parent && node.parent_id === parent)).map(node => ({ value: node.id, label: node.name }));
   const locationAvailable = !locations.loading && !locations.error && locations.mode !== 'legacy';
-  const field = (key: 'area' | 'date' | 'inspector' | 'otherType', label: string, placeholder: string, type = 'text') => <Field label={label} required error={errors[key]} hint={key === 'inspector' ? inspectorDetails || 'Área y cargo por completar.' : undefined}>{props => <input {...props} value={draft[key]} type={type} maxLength={250} placeholder={placeholder} readOnly={key === 'inspector'} onChange={e => patch(key, e.target.value)} />}</Field>;
+  const field = (key: 'area' | 'date' | 'inspector' | 'otherType', label: string, placeholder: string, type = 'text') => <Field label={label} required error={errors[key]} hint={key === 'inspector' ? inspectorDetails || 'Área y cargo por completar.' : undefined}>{props => key === 'date' ? <DatePicker {...props} value={draft.date} onChange={date => patch('date', date)}/> : <input {...props} value={draft[key]} type={type} maxLength={250} placeholder={placeholder} readOnly={key === 'inspector'} onChange={e => patch(key, e.target.value)} />}</Field>;
   return <div className="form-body"><p className="form-guidance">Los campos con * son obligatorios. Completa la ubicación y los responsables antes de continuar.</p>
     <details className="employer-disclosure">
       <summary><span className="section-icon"><Building2 size={19}/></span><span>DATOS DEL EMPLEADOR</span><ChevronDown className="disclosure-chevron" size={18}/></summary>

@@ -8,18 +8,20 @@ import { saveEmailReceipt } from './follow-up';
 import { rememberInspectionTexts } from './inspection-texts';
 import { inspectionPeople } from './registration';
 import { CloudReportSendForm } from './CloudReportSendForm';
+import { SendProgress } from './OperationCard';
 export function ReportSendForm({ inspection, actorId, onPrepare, onChange, onBusyChange, onSave }: { inspection: Inspection; actorId: string; onPrepare: () => Promise<Inspection>; onChange: (d: Inspection) => void; onBusyChange?: (busy: boolean) => void; onSave?: () => Promise<Inspection> }) {
   if (inspection.storage === 'cloud') return <CloudReportSendForm inspection={inspection} actorId={actorId} onChange={onChange} onBusyChange={onBusyChange} onSave={onSave}/>;
   return <LocalReportSendForm inspection={inspection} actorId={actorId} onPrepare={onPrepare} onChange={onChange} onBusyChange={onBusyChange} onSave={onSave}/>;
 }
 function LocalReportSendForm({ inspection, actorId, onPrepare, onChange, onBusyChange, onSave }: { inspection: Inspection; actorId: string; onPrepare: () => Promise<Inspection>; onChange: (d: Inspection) => void; onBusyChange?: (busy: boolean) => void; onSave?: () => Promise<Inspection> }) {
   const [busy,setBusy]=useState(false), [error,setError]=useState('');
+  const [stage,setStage]=useState(0);
   const lock=useRef(false), api=mailEndpoint('/api/inspections/send'), receipt=inspection.emailDelivery;
   const cc=(receipt ? inspection.emailCc ?? inspectionCopies(inspection.responsibles) : inspectionCopies(inspection.responsibles)).filter(email => email.toLowerCase() !== inspection.inspectorEmail.toLowerCase());
   const accepted=receipt?.state==='accepted';
   async function submit() {
     if(lock.current || !api || accepted || cc.length>50 || inspection.responsibles.length>50)return;
-    lock.current=true;setBusy(true);onBusyChange?.(true);setError('');let frozen:Inspection|null=null;
+    lock.current=true;setStage(0);setBusy(true);onBusyChange?.(true);setError('');let frozen:Inspection|null=null;
     const request = async (body: unknown) => {
       const response=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':inspection.id},body:JSON.stringify(body),signal:AbortSignal.timeout(60000),credentials:'omit',redirect:'error',cache:'no-store'});
       const data=await response.json();return {response,data};
@@ -36,9 +38,11 @@ function LocalReportSendForm({ inspection, actorId, onPrepare, onChange, onBusyC
       let binary='';for(let i=0;i<file.bytes.length;i+=32768)binary+=String.fromCharCode(...file.bytes.subarray(i,i+32768));
       frozen=await onPrepare();
       frozen=await saveEmailReceipt(frozen,actorId,{state:'pending',requestId:frozen.id,updatedAt:new Date().toISOString()});
+      setStage(1);
       const {response,data}=await request({action:'inspection.send',inspection:{id:frozen.id,date:frozen.date,area:frozen.area,facility:frozen.facility,objective:frozen.objective,unfavorableCause:frozen.unfavorableCause || '',closingRemarks:frozen.closingRemarks || '',inspector:{name:frozen.inspector,email:frozen.inspectorEmail},inspectors:inspectionPeople(frozen).map(p=>({name:p.name,email:p.email})),responsibles:frozen.responsibles.map(p=>({name:p.name,email:p.email})),cc:frozen.emailCc || cc,observationCount:frozen.observations.length},attachment:{contentBase64:btoa(binary)}});
       const success=response.ok && data.ok===true && data.receipt==='http_accepted' && data.request_id===frozen.id && data.email_requested===true && Number.isInteger(data.upstream_status) && data.upstream_status>=200 && data.upstream_status<300;
       const state=success?'accepted':data.receipt==='rejected'?'rejected':'unconfirmed';
+      setStage(2);
       const message=success?'Make aceptó el informe y el Excel. Resultado de Outlook pendiente de confirmación.':data.code==='REPORT_CHANGED'?'La API tiene otro intento de esta inspección. Revisa Make antes de enviar otra versión.':'No se confirmó la recepción correcta. Revisa el historial de Make antes de reenviar.';
       frozen=await saveEmailReceipt(frozen,actorId,{state,requestId:frozen.id,updatedAt:new Date().toISOString(),upstreamStatus:data.upstream_status,message});
       if(success)rememberInspectionTexts(frozen,data.submitted_at || frozen.emailDelivery!.updatedAt);
@@ -48,6 +52,7 @@ function LocalReportSendForm({ inspection, actorId, onPrepare, onChange, onBusyC
       if(frozen){try{frozen=await saveEmailReceipt(frozen,actorId,{state:'unconfirmed',requestId:frozen.id,updatedAt:new Date().toISOString(),message:'Recepción no confirmada. Revisa Make antes de reenviar.'});onChange(frozen);}catch{setError('El resultado no pudo guardarse. Revisa Make antes de repetir para evitar duplicados.');}}
     } finally {lock.current=false;setBusy(false);onBusyChange?.(false);}
   }
+  if(busy)return <SendProgress stage={stage}/>;
   return <div className="report-send-form">
     <p>Las personas indicadas recibirán la inspección en su cuenta y el registro en formato Excel (.xlsx) adjunto al correo.</p>
     {!inspection.delivery && <p>El correo también se enviará a <strong>{inspection.inspectorEmail}</strong> en Para.</p>}
