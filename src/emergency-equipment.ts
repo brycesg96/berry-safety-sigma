@@ -14,6 +14,9 @@ export type EmergencyHistoryItem=Pick<EmergencyInspection,'id'|'equipment_id'|'w
 export type EmergencyLookup={equipment:EmergencyEquipment;latest:{inspection_date:string;state:EmergencyState|null;state_label?:string;source?:'legacy';date_column?:'H'}|null;canReview:boolean};
 export type EmergencyValues={worker_name:string;employee_code:string;inspection_date:string;state:EmergencyState|'';notes:string;area_id?:string;location?:string};
 export type EmergencyLegacyRecord={id:string;equipment_id:string;source_row:number;official_date:string|null;previous_date:string|null;state_original:string;notes:string;inspector_code:string;months:Record<string,string|null>;original:Record<string,unknown>;imported_at:string};
+export const EMERGENCY_PHOTO_LABELS={equipment:'Extintor completo',card:'Cartilla del extintor'} as const;
+export type EmergencyPhotoKind=keyof typeof EMERGENCY_PHOTO_LABELS;
+export type EmergencyPhotos=Record<EmergencyPhotoKind,Evidence|null>;
 export type EmergencyReceipt={id:string;received:true;received_at:string;equipment_code:string;worker_name:string;inspection_date:string;state:EmergencyState};
 type ReviewFile={id:string;role:'signature'|'photo';name:string;mime:string;size:number;blob:Blob;uploaded:boolean};
 export type EmergencyIntent={id:string;token:string;started:boolean;equipment:EmergencyEquipment;values:EmergencyValues;files:ReviewFile[]};
@@ -60,7 +63,11 @@ function imageFile(evidence:Evidence,role:'signature'|'photo'):ReviewFile{
  if(bytes.length>(role==='signature'?1048576:2097152))throw new Error(role==='signature'?'La firma debe pesar como máximo 1 MB.':'Cada evidencia debe pesar como máximo 2 MB después de prepararla.');
  return{id:evidence.id,role,name:evidence.name.replace(/[\\/\r\n]/g,'_').slice(0,200),mime:match[1],size:bytes.length,blob:new Blob([bytes],{type:match[1]}),uploaded:false};
 }
-export function prepareEmergencyIntent(equipment:EmergencyEquipment,values:EmergencyValues,signature:Evidence,photos:Evidence[]):EmergencyIntent{const input={...values};if(equipment.area_id)delete input.area_id;if(equipment.location.trim())delete input.location;return{id:crypto.randomUUID(),token:guestToken(),started:false,equipment,values:input,files:[imageFile(signature,'signature'),...photos.map(photo=>imageFile(photo,'photo'))]};}
+export function prepareEmergencyIntent(equipment:EmergencyEquipment,values:EmergencyValues,signature:Evidence,photos:EmergencyPhotos):EmergencyIntent{
+ if(!photos.equipment||!photos.card||photos.equipment.id===photos.card.id)throw new Error('Adjunta una foto del extintor completo y otra de su cartilla.');
+ const input={...values};if(equipment.area_id)delete input.area_id;if(equipment.location.trim())delete input.location;
+ return{id:crypto.randomUUID(),token:guestToken(),started:false,equipment,values:input,files:[imageFile(signature,'signature'),...(['equipment','card'] as const).map(kind=>imageFile({...photos[kind]!,name:EMERGENCY_PHOTO_LABELS[kind]},'photo'))]};
+}
 export async function submitEmergency(intent:EmergencyIntent,account:boolean,onPhase:(phase:string)=>void):Promise<EmergencyReceipt>{
  if(!navigator.onLine)throw new Error('Necesitas conexión para registrar la inspección. Conservamos tus datos en esta pantalla.');
  const api=client(account);intent.started=true;onPhase('Preparando inspección…');

@@ -150,3 +150,19 @@
 .er-state-disabled{background:#faeceb;color:#873c37;border:1px solid #edcfcc}
 .er-state-unknown{background:#eef0ec;color:#52604f;border:1px solid #dbe1d5}
 @media(max-width:600px){.er-user-assignment{padding:14px}.er-user-assignment .er-form-grid{gap:16px}.er-legacy-months{grid-template-columns:repeat(2,minmax(0,1fr))}.er-legacy-summary,.er-legacy-original dl{grid-template-columns:minmax(0,1fr)}}
+
+/* Each required view keeps its own photo, label and replacement control. */
+.er-attachments:has(.er-required-evidence){grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr)}
+.er-required-photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.er-required-photo{min-width:0;padding:14px;border:1px solid #d9e3d1;border-radius:13px;background:#f8faf5}
+.er-required-photo.has-photo{background:#f5f9f0;border-color:#b8cda9}
+.er-photo-heading{display:flex;align-items:center;gap:7px;color:#315d40;min-height:39px}
+.er-photo-heading>svg{flex-shrink:0}.er-photo-heading>svg:last-child:not(:first-child){margin-left:auto}
+.er-photo-heading h4{font-size:13px;line-height:1.5;margin:0;font-weight:650}
+.er-required-photo>p{font-size:11px;line-height:1.7;color:#53664f;min-height:3.4em;margin:9px 0 12px}
+.er-required-photo-preview{position:relative;height:150px;display:grid;place-items:center;overflow:hidden;border:1px dashed #ccd9c4;border-radius:9px;background:#fff;color:#738b62;margin-bottom:12px}
+.er-required-photo-preview img{display:block;width:100%;height:100%;object-fit:contain}
+.er-required-photo-preview>.icon-button{position:absolute;top:5px;right:5px;min-width:40px;min-height:40px;border:1px solid #d9e3d1;border-radius:9px;background:#fffffff2;color:#704334}
+.er-workspace .er-required-photo>.button{width:100%;justify-content:center;min-height:44px;font-size:12px;gap:7px;padding:10px}
+@media(max-width:850px){.er-attachments:has(.er-required-evidence){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:500px){.er-required-photo-grid{grid-template-columns:minmax(0,1fr)}.er-photo-heading{min-height:0}.er-required-photo>p{min-height:0;margin-top:7px}.er-required-photo-preview{height:170px}}

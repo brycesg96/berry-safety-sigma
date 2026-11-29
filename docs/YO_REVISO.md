@@ -17,7 +17,7 @@ No se importan equipos desde la captura de Power Apps ni se crean registros fict
 1. Elegir Extintores y escribir el código completo. La búsqueda automática carga su ficha y la fecha y estado de la última inspección disponible.
 2. Indicar nombres y apellidos y número de legajo. Con cuenta, el nombre queda vinculado al perfil autenticado. La fecha comienza en el día actual de Lima y se puede cambiar por una fecha anterior; el mes se deriva de ella.
 3. Elegir **Operativo**, **Requiere atención** o **Fuera de servicio**. Nunca se copia automáticamente el estado anterior. Los dos últimos requieren observaciones.
-4. Firmar en pantalla o adjuntar una imagen de la firma y, opcionalmente, añadir hasta ocho fotos.
+4. Firmar en pantalla o adjuntar una imagen de la firma. Adjuntar dos fotografías obligatorias en sus espacios: **Extintor completo** y **Cartilla del extintor**, con sus datos legibles.
 5. Registrar la inspección. La constancia solo aparece después de que el servidor confirme el registro y sus archivos, con fecha de recepción del servidor.
 
 Un envío interrumpido conserva los datos, firma y fotos mientras la pantalla siga abierta. **Reintentar inspección** usa el mismo identificador y evita duplicar un registro ya recibido. Si la ficha cambió o venció el permiso, **Actualizar ficha y preparar nuevo envío** conserva el formulario y permite revisar los datos actualizados. La pantalla avisa antes de descartar una revisión en curso. El registro necesita conexión; no hay una cola de envíos sin conexión.
@@ -39,3 +39,5 @@ No incluye QR, geolocalización, avisos por correo ni exportación a un formato 
 ## Verificación
 
 `npm run test:supabase` verifica permisos, lectura pública reducida, identidad de cuenta, archivos privados, atomicidad, reintentos, conflictos y límites con PostgreSQL embebido. `npx playwright test tests/emergency-inspections.spec.ts` comprueba el recorrido sin cuenta en teléfono, tablet y escritorio, firma, evidencias, registro administrativo, consulta privada, accesibilidad y recuperación ante fallos, con datos de prueba interceptados.
+
+Las dos fotografías tienen controles independientes para añadir, cambiar y quitar. El formulario exige ambas vistas antes de registrar. Sus nombres descriptivos se conservan en el historial mediante los metadatos existentes; no requiere ejecutar otro SQL ni modificar inspecciones anteriores.
