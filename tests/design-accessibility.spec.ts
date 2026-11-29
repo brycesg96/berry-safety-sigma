@@ -37,10 +37,12 @@ test('documentos permite usar el formulario con teclado, contraste y zoom de tex
  await page.evaluate(()=>document.documentElement.style.zoom='150%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-test('los errores enlazan a sus campos y permiten corregirlos con teclado',async({page})=>{
+test('los errores se muestran junto a sus campos y permiten corregirlos con teclado sin recuadro de resumen',async({page})=>{
  await mockDirectory(page);await page.goto('./');await page.getByRole('button',{name:'Continuar',exact:true}).click();
- const summary=page.getByRole('alert',{name:'Campos por completar'});await expect(summary).toBeVisible();await summary.getByRole('link',{name:'Sede',exact:true}).click();await expect(page.getByRole('combobox',{name:'Sede',exact:true})).toBeFocused();
- await page.keyboard.press('Enter');await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');await expect(page.getByRole('combobox',{name:'Sede',exact:true})).toHaveAttribute('data-value',/.+/);
+ await expect(page.getByRole('alert',{name:'Campos por completar'})).toHaveCount(0);await expect(page.getByText('Revisa estos datos para continuar',{exact:true})).toHaveCount(0);
+ const site=page.getByRole('combobox',{name:'Sede',exact:true});await expect(site).toHaveAttribute('aria-invalid','true');await expect(site).toBeFocused();
+ await page.keyboard.press('Enter');await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');await expect(site).toHaveAttribute('data-value',/.+/);
+ await page.getByRole('button',{name:'Continuar',exact:true}).click();await expect(site).toHaveAttribute('aria-invalid','false');await expect(page.getByRole('combobox',{name:'Zona de inspección',exact:true})).toBeFocused();
 });
 test('gestión de usuarios tiene formularios y estados legibles',async({page,context})=>{
  await mockSafety(context,true);await enterSafety(page,true);await page.getByRole('button',{name:'Administración',exact:true}).click();await expect(page.getByRole('button',{name:'Crear usuario',exact:true})).toBeVisible();await expectAccessible(page);await page.screenshot({path:test.info().outputPath('usuarios-renovados.png'),fullPage:true});
