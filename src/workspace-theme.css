@@ -158,14 +158,46 @@
   box-shadow: var(--workspace-menu-shadow);
 }
 :is(.app-shell, .cloud-account-page:not(.treasury-access-page)) .location-select-option.is-active { background-color: var(--safety-selected); }
-.app-shell .stepper { border-color: var(--safety-border); border-radius: 15px; background: var(--safety-surface); }
+.app-shell .stepper { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-color: var(--safety-border); border-radius: 15px; background: var(--safety-surface); }
 .app-shell .step { min-width: 0; }
-.app-shell .step-label { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.app-shell .step-label { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: normal; word-break: normal; }
+.app-shell .stepper-current { display: none; }
 .app-shell .step-active { background: var(--safety-surface-soft); }
 .app-shell .step-number { background: var(--safety-surface-soft); border-color: var(--safety-border); color: var(--safety-text-secondary); }
 .app-shell .step-active .step-number { background: var(--safety-action); border-color: var(--safety-action); color: var(--safety-white); }
 .app-shell .step-complete .step-number { background: var(--safety-selected); border-color: var(--safety-selected); color: var(--safety-on-selected); }
 .app-shell .stepper-progress > span { background: var(--safety-olive-700); }
+
+/* The registration stays with the title when a phone cannot fit both in one row. */
+.app-shell .inspection-register { min-width: 0; }
+.app-shell .inspection-code-badge { padding: 9px 12px; border-color: var(--safety-border); background: var(--safety-surface); }
+.app-shell .inspection-code-badge > input { width: 15ch; font-size: 13px; color: var(--safety-text); }
+.app-shell .inspection-register > label { color: var(--safety-text-secondary); }
+
+/* Keep identity aligned to the name, with the signature below its metadata. */
+.app-shell .inspection-team .inspector-signature { align-items: flex-start; gap: 12px; }
+.app-shell .inspection-team .inspector-signature > div { flex: 1; }
+.app-shell .inspection-team .inspector-signature strong { font-size: 14px; font-weight: 600; color: var(--safety-text); }
+.app-shell .registration-review-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 12px; line-height: 1.6; color: var(--safety-text-secondary); }
+.app-shell .registration-review-meta > span { font-size: inherit; color: inherit; }
+.app-shell .registration-review-meta > time { white-space: nowrap; }
+.app-shell .registration-review-signature { max-width: 100%; width: 180px; height: 72px; object-position: left center; }
+
+@media (max-width: 767px) {
+  .app-shell .stepper { gap: 4px; padding: 8px 8px 0; }
+  .app-shell .stepper .step { flex-direction: row; justify-content: center; align-items: center; min-height: 48px; padding: 6px 0; border-radius: 10px; }
+  .app-shell .stepper .step::after, .app-shell .stepper .step-chevron { display: none; }
+  .app-shell .stepper .step-number { width: 34px; height: 34px; font-size: 12px; }
+  .app-shell .stepper .step-label { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-shell .stepper-current { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 6px 0; padding: 10px 0 13px; border-top: 1px solid var(--safety-border); color: var(--safety-text); font-size: 13px; line-height: 1.5; }
+  .app-shell .stepper-current strong { font-weight: 600; }
+  .app-shell .stepper-current > span { flex-shrink: 0; font-size: 11px; color: var(--safety-text-secondary); }
+  .app-shell .form-heading-title-row:has(.inspection-register) { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .app-shell .form-heading-title-row:has(.inspection-register) > h2 { font-size: 21px; line-height: 1.3; }
+  .app-shell .inspection-register { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: 100%; margin-left: 0; }
+  .app-shell .inspection-register > label { font-size: 10px; letter-spacing: .3px; }
+  .app-shell .inspection-code-badge { padding: 7px 10px; }
+}
 .app-shell .form-footer { border-top-color: var(--safety-border); background: var(--safety-surface-wash); border-radius: 0 0 var(--workspace-card-radius) var(--workspace-card-radius); }
 .app-shell .wizard-actions { border-top: 1px solid var(--safety-border); padding-top: 18px; }
 .app-shell .context-card { background: var(--safety-surface-wash); }

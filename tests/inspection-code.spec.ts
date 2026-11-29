@@ -21,11 +21,8 @@ test('número de registro no editable en dos navegadores; borradores no consumen
       const page = await context.newPage(); await page.goto('./');
       await expect(page.getByRole('textbox', { name: 'Número de registro', exact: true })).toHaveAttribute('readonly', '');
       await expect(page.getByRole('textbox', { name: 'Número de registro', exact: true })).toHaveValue(/^IH-\d{4}-001$/);
-      const help = page.getByRole('button', { name: 'Información del número de registro', exact: true });
-      await help.focus();
-      await expect(page.getByText(/El número de registro es tentativo y puede variar según quién envíe primero/)).toBeVisible();
-      await help.press('Escape');
-      await expect(page.getByRole('tooltip')).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Información del número de registro', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
     }
   } finally { await first.close(); await second.close(); }
 });

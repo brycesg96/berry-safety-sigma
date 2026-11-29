@@ -38,8 +38,6 @@ test('ubicación en el ejemplo, AM/PM requerido y conservación en revisión, re
   await expect(page.getByLabel('AM o PM')).toHaveAttribute('data-value', 'AM');await page.getByLabel('Hora de inspección').fill('');await selectValue(page.getByLabel('AM o PM'),'');
   await expect(page.getByRole('textbox', { name: 'Número de registro', exact: true })).toHaveValue(/^IH-\d{4}-001$/);
   await expect(page.getByRole('tooltip')).toBeHidden();
-  await page.getByRole('button', { name: 'Información del número de registro', exact: true }).hover();
-  await expect(page.getByRole('tooltip')).toContainText('El número de registro definitivo aparecerá en Mis inspecciones');
   await selectLocation(page, 'Sede', 'Fundo'); await selectLocation(page, 'Zona de inspección', 'Armonía II');
   await page.getByRole('textbox', { name: 'Objetivo de la inspección interna', exact: true }).fill('Verificar las condiciones de maquinaria.');
   await page.getByRole('combobox', { name: /Nombre completo/ }).first().fill('Ana');
