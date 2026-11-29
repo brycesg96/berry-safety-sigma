@@ -133,7 +133,7 @@ test('nomenclatura es opcional solo en áreas y se comparte con el perfil sin re
     await other.getByRole('button', { name: 'Guardar y continuar', exact: true }).click();
     await expect(other.getByRole('heading', { name: 'Mis inspecciones', exact: true })).toBeVisible();
     expect(state.profileWrites.at(-1)).toMatchObject({ management: 'Gerencia de prueba', area: 'Área de prueba', job_title: 'Supervisora de prueba' });
-    await expect(other.locator('.user-role-area')).toContainText('PRB');
+    await expect(other.locator('.user-role-area')).toHaveCount(0);await expect(other.locator('.user-job-title')).toHaveText(organizationLabel('Supervisora de prueba'));
     await page.getByRole('button', { name: 'Editar gerencia ' + organizationLabel('Gerencia de prueba'), exact: true }).click();
     await expect(page.getByRole('dialog').getByLabel('Abreviatura', { exact: true })).toHaveCount(0);
   } finally { await device.close(); }

@@ -35,6 +35,9 @@ export function arrowHead(s:PhotoShape):Point[] {
  const angle=Math.atan2(s.y2-s.y1,s.x2-s.x1),length=Math.min(s.stroke*4,Math.hypot(s.x2-s.x1,s.y2-s.y1)*.45);
  return [{x:s.x2,y:s.y2},{x:s.x2-length*Math.cos(angle-Math.PI/6),y:s.y2-length*Math.sin(angle-Math.PI/6)},{x:s.x2-length*Math.cos(angle+Math.PI/6),y:s.y2-length*Math.sin(angle+Math.PI/6)}];
 }
+export function arrowShaftEnd(s:PhotoShape):Point {
+ const [,left,right]=arrowHead(s);return{x:(left.x+right.x)/2,y:(left.y+right.y)/2};
+}
 export function renderEditedPhoto(source:HTMLImageElement,input:PhotoEdit):string {
  const edit=normalizedPhotoEdit(input,source.naturalWidth,source.naturalHeight);
  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(edit.crop.width));canvas.height=Math.max(1,Math.round(edit.crop.height));
@@ -46,7 +49,7 @@ export function renderEditedPhoto(source:HTMLImageElement,input:PhotoEdit):strin
   else if(s.type==='rectangle'){ctx.strokeRect(Math.min(s.x1,s.x2),Math.min(s.y1,s.y2),Math.abs(s.x2-s.x1),Math.abs(s.y2-s.y1));}
   else if(s.type==='pen'||s.type==='highlight'){const points=s.points||[];points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();}
   else if(s.type==='text'){ctx.font=String(s.fontSize||Math.abs(s.y2-s.y1)||24)+'px sans-serif';ctx.textBaseline='bottom';ctx.fillText(s.text||'',Math.min(s.x1,s.x2),Math.max(s.y1,s.y2),Math.max(1,Math.abs(s.x2-s.x1)));}
-  else{ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);ctx.stroke();const head=arrowHead(s);ctx.beginPath();ctx.moveTo(head[0].x,head[0].y);ctx.lineTo(head[1].x,head[1].y);ctx.lineTo(head[2].x,head[2].y);ctx.closePath();ctx.fill();}
+  else{const end=arrowShaftEnd(s);ctx.lineCap='butt';ctx.moveTo(s.x1,s.y1);ctx.lineTo(end.x,end.y);ctx.stroke();const head=arrowHead(s);ctx.beginPath();ctx.moveTo(head[0].x,head[0].y);ctx.lineTo(head[1].x,head[1].y);ctx.lineTo(head[2].x,head[2].y);ctx.closePath();ctx.fill();}
  }
  const rotation=edit.rotation||0;if(!rotation)return canvas.toDataURL('image/jpeg',.9);
  const output=document.createElement('canvas');output.width=rotation===180?canvas.width:canvas.height;output.height=rotation===180?canvas.height:canvas.width;

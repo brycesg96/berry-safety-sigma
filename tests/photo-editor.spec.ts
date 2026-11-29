@@ -5,8 +5,9 @@ import { test, expect } from './test-fixture';
 import type { Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { mockDirectory } from './directory-fixture';
+import AxeBuilder from '@axe-core/playwright';
 
-async function prepareEditor(page: Page) {
+async function prepareEditor(page: Page, dimensions={width:600,height:400}) {
   await mockDirectory(page); await page.goto('./');
   await selectLocation(page, 'Sede', 'Fundo'); await selectLocation(page, 'Zona de inspección', 'Armonía II');
   await page.getByLabel('Hora de inspección').fill('07:30'); await selectValue(page.getByLabel('AM o PM'), 'AM');
@@ -22,12 +23,12 @@ async function prepareEditor(page: Page) {
   await page.getByRole('textbox', { name: 'Acción a tomar', exact: true }).fill('Instalar la señalización.');
   await expect(page.getByRole('group', { name: /Nivel de riesgo/ })).toBeVisible();
   await page.getByLabel('Fecha de Cierre').fill('2026-11-15');
-  const data = await page.evaluate(() => {
-    const canvas = document.createElement('canvas'); canvas.width = 600; canvas.height = 400;
-    const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#dfe8ef'; ctx.fillRect(0, 0, 600, 400);
+  const data = await page.evaluate(({width,height}) => {
+    const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#dfe8ef'; ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = '#7b9c78'; ctx.fillRect(100, 100, 150, 150); ctx.fillStyle = '#6888a4'; ctx.fillRect(350, 80, 150, 200);
     return canvas.toDataURL('image/png').split(',')[1];
-  });
+  }, dimensions);
   await page.getByLabel('Añadir fotos a observación 1').setInputFiles({ name: 'evidencia.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
   await expect(page.locator('.photo-thumb')).toHaveCount(1);
   await page.getByRole('button', { name: 'Ver foto 1 de observación 1', exact: true }).click();
@@ -39,6 +40,7 @@ async function prepareEditor(page: Page) {
   await page.getByRole('dialog').screenshot({ path: 'test-results/photo-viewer-compact.png' });
   await page.getByRole('button', { name: 'Editar imagen', exact: true }).click();
   await expect(page.getByRole('img', { name: 'Lienzo de edición', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Seleccionar', exact: true })).toBeFocused();
 }
 async function draw(page: Page, x1: number, y1: number, x2: number, y2: number) {
   await page.getByRole('img', { name: 'Lienzo de edición', exact: true }).scrollIntoViewIfNeeded();
@@ -145,4 +147,30 @@ test('rectángulo, dibujo libre, resaltado, texto y giro permanecen editables al
  const dimension=await page.locator('.photo-full').evaluate(async(element:HTMLImageElement)=>{await element.decode();return[element.naturalWidth,element.naturalHeight];});expect(dimension).toEqual([400,600]);
  await page.getByRole('button',{name:'Editar imagen',exact:true}).click();await expect(page.locator('[data-shape-type]')).toHaveCount(4);await expect(page.getByRole('img',{name:'Lienzo de edición',exact:true})).toHaveAttribute('viewBox','0 0 400 600');
  await expect(page.getByRole('button',{name:'Guardar cambios',exact:true})).toBeInViewport();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.getByRole('dialog').screenshot({path:test.info().outputPath('editor-herramientas.png')});
+});
+
+for(const width of [320,390,768,1440])test(`la foto vertical aprovecha el espacio y permite editar con zoom (${width}px)`,async({page})=>{
+ await page.setViewportSize({width,height:width<=390?844:1000});await prepareEditor(page,{width:1080,height:1920});
+ const canvas=page.getByRole('img',{name:'Lienzo de edición',exact:true}),stage=page.locator('.photo-editor-stage');
+ await expect.poll(async()=>{const picture=(await canvas.boundingBox())!,frame=(await stage.boundingBox())!;return Math.abs(picture.height-Math.min(frame.height-2,(frame.width-2)*16/9));}).toBeLessThan(5);
+ const initial=(await canvas.boundingBox())!;if(width<=390)expect(initial.height).toBeGreaterThan(390);else expect(initial.height).toBeGreaterThan(550);
+ await expect(page.getByRole('button',{name:'Guardar cambios',exact:true})).toBeInViewport();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.getByRole('dialog').screenshot({path:test.info().outputPath(`editor-vertical-${width}.png`)});
+ if(width===390){
+  const audit=await new AxeBuilder({page}).include('.photo-editor-dialog').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();expect(audit.violations.map(item=>({id:item.id,nodes:item.nodes.map(node=>node.target)}))).toEqual([]);
+  for(let i=0;i<3;i++)await page.getByRole('button',{name:'Acercar imagen',exact:true}).click();await expect.poll(async()=>(await canvas.boundingBox())!.width).toBeGreaterThan(initial.width*1.7);
+  await page.getByRole('button',{name:'Mover imagen',exact:true}).click();const frame=(await stage.boundingBox())!,before=await stage.evaluate(node=>node.scrollLeft);
+  await page.mouse.move(frame.x+frame.width*.65,frame.y+frame.height*.45);await page.mouse.down();await page.mouse.move(frame.x+frame.width*.4,frame.y+frame.height*.45,{steps:5});await page.mouse.up();expect(await stage.evaluate(node=>node.scrollLeft)).toBeGreaterThan(before+20);
+  await page.getByRole('button',{name:'Flecha',exact:true}).click();const start={x:frame.x+frame.width*.35,y:frame.y+frame.height*.35},end={x:frame.x+frame.width*.65,y:frame.y+frame.height*.6};
+  const expected=await canvas.evaluate((node,{start,end})=>{const matrix=node.querySelector('g')!.getScreenCTM()!.inverse();return [start,end].map(p=>{const v=new DOMPoint(p.x,p.y).matrixTransform(matrix);return{x:v.x,y:v.y};});},{start,end});
+  await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(end.x,end.y,{steps:7});await page.mouse.up();const shaft=page.locator('[data-shape-type=arrow] line').first();
+  expect(Number(await shaft.getAttribute('x1'))).toBeCloseTo(expected[0].x,0);expect(Number(await shaft.getAttribute('y1'))).toBeCloseTo(expected[0].y,0);expect(Number(await shaft.getAttribute('x2'))).toBeCloseTo(expected[1].x,0);expect(Number(await shaft.getAttribute('y2'))).toBeCloseTo(expected[1].y,0);
+  await page.getByRole('button',{name:'Ajustar imagen',exact:true}).click();await expect.poll(async()=>(await canvas.boundingBox())!.width).toBeLessThan(initial.width+2);await expect(page.locator('[data-shape-type=arrow]')).toHaveCount(1);
+ }
+});
+
+test('la flecha exportada termina en punta sin extender una mancha más allá del extremo',async({page})=>{
+ await page.goto('./');const result=await page.evaluate(async()=>{
+  const {renderEditedPhoto,fullPhotoEdit}=await import('/src/photo-editing.ts');const source=document.createElement('canvas');source.width=source.height=100;const paint=source.getContext('2d')!;paint.fillStyle='#fff';paint.fillRect(0,0,100,100);const image=new Image();image.src=source.toDataURL();await image.decode();const edit=fullPhotoEdit(100,100);edit.shapes=[{id:'tip',type:'arrow',x1:15,y1:50,x2:70,y2:50,stroke:12,color:'#ef4444'}];const exported=new Image();exported.src=renderEditedPhoto(image,edit);await exported.decode();paint.drawImage(exported,0,0);const pixels=paint.getImageData(0,0,100,100).data;let beyond=0,inside=0;for(let x=20;x<80;x++)for(let y=48;y<=52;y++){const at=(y*100+x)*4;if(pixels[at]>150&&pixels[at+1]<140&&pixels[at+2]<140){if(x>=73)beyond++;else if(x<=65)inside++;}}return{beyond,inside};
+ });expect(result.inside).toBeGreaterThan(30);expect(result.beyond).toBe(0);
 });

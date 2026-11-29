@@ -33,7 +33,7 @@ for (const [width, height] of [[1366, 600], [1024, 768], [768, 1024], [390, 640]
   await page.reload();
   if (width < 900) await page.getByRole('button', { name: 'Abrir menú', exact: true }).click();
   const card = page.getByRole('button', { name: 'Editar mi perfil', exact: true });
-  await expect(card).toContainText('Administrador · SIGMA');
+  await expect(card.locator('.user-role-area')).toHaveCount(0);
   await expect(card.locator('.user-job-title')).toHaveText('Supervisor SIGMA');
   const responsibleOptions = await page.evaluate(async ({ management, area }) => {
     const { dashboardPeopleOptions } = await import('/src/dashboard.ts');
