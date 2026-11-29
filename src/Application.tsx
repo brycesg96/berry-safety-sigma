@@ -4,6 +4,8 @@ import App from './App';
 import { CloudAccess } from './CloudAccess';
 import { useExitConfirmation } from './useExitConfirmation';
 import { supabaseClient } from './supabase';
+import { yoSeguroModuleSlug } from './yo-seguro-functions';
+import type { YoSeguroModule } from './yo-seguro-functions';
 const YoSeguroGuest = lazy(() => import('./YoSeguroGuest'));
 
 export default function Application() {
@@ -30,7 +32,7 @@ export default function Application() {
     setAccountView(cloud); setAccountSection(section);
     window.scrollTo({ top: 0 });
   };
-  const showGuest = () => { const url = new URL(location.href); url.searchParams.set('acceso', 'sin-cuenta'); url.searchParams.delete('funcion'); url.searchParams.delete('seccion'); url.searchParams.delete('recuperar'); url.hash = ''; history.replaceState(history.state, '', url); setGuestView(true); window.scrollTo({top:0}); };
+  const showGuest = (module?: YoSeguroModule) => { const url = new URL(location.href); url.searchParams.set('acceso', 'sin-cuenta'); if (module) url.searchParams.set('funcion', yoSeguroModuleSlug(module)); else url.searchParams.delete('funcion'); url.searchParams.delete('seccion'); url.searchParams.delete('recuperar'); url.hash = ''; history.replaceState(history.state, '', url); setGuestView(true); window.scrollTo({top:0}); };
   const leaveGuest = () => {setGuestView(false);navigate(true, 'workspace');};
   const leave = async () => {
     if (leaving) return;

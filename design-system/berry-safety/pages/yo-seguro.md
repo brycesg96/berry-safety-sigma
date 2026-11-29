@@ -39,3 +39,7 @@ Los menús con áreas de varias gerencias añaden encabezados y separadores de g
 Yo Seguro es la portada compartida de funciones de seguridad. Documentos de Seguridad y ¡Yo Reviso! tienen tarjetas de igual jerarquía, con ilustraciones propias, nombre, propósito y acción. La cabecera usa verde bosque y las tarjetas mantienen crema, salvia y tinta de MASTER.md. En teléfono las ilustraciones se sitúan al costado del contenido para mantener visibles ambas opciones con menos desplazamiento. Las funciones futuras se incorporarán cuando tengan un flujo real.
 
 Solo se consultan catálogos y registros al entrar a una función. La recepción pública conserva su envío al volver a la portada; salir de Yo Seguro protege los datos pendientes. Los enlaces públicos admiten `funcion=documentos` y `funcion=equipos`; la navegación actualiza esa selección. Con cuenta se conserva el acceso por gerencia de la consulta y el historial autorizado de equipos.
+
+## Relación con Inicio
+
+Inicio y esta portada comparten el catálogo de funciones `src/yo-seguro-functions.ts`. Inicio permite abrir directamente documentos o equipos, o entrar a la portada general. Cada nueva función operativa deberá incorporarse al catálogo y acompañarse de una revisión de ambas composiciones, especialmente en teléfono. Yo Seguro se mantiene como plataforma de participación y no como sinónimo del envío de documentos.

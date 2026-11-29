@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { ArrowRight, Check, CheckCheck, ClipboardCheck, FileCheck2, HeartHandshake, Leaf, ShieldCheck, Sparkles, Upload } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, CheckCheck, ClipboardCheck, FileCheck2, FireExtinguisher, HeartHandshake, Leaf, LogIn, ShieldCheck, Sparkles, Upload } from 'lucide-react';
 import type { SafetyKind } from './safety-documents';
 import { SAFETY_LABELS } from './safety-documents';
+import { YO_SEGURO_FUNCTIONS } from './yo-seguro-functions';
+import type { YoSeguroModule } from './yo-seguro-functions';
+import './safety-home.css';
 
 /** An illustration of the workflow, never a simulated record or dashboard. */
 export function SafetyScene({ selected = ['ATS', 'PETAR', 'CHECKLIST'], ready = false }: { selected?: SafetyKind[]; ready?: boolean }) {
@@ -29,14 +32,21 @@ export function SafetyScene({ selected = ['ATS', 'PETAR', 'CHECKLIST'], ready = 
   </div>;
 }
 
-export function SafetyWelcome({ onGuestAccess, disabled }: { onGuestAccess?: () => void; disabled: boolean }) {
+export function SafetyWelcome({ onGuestAccess, disabled }: { onGuestAccess?: (module?: YoSeguroModule) => void; disabled: boolean }) {
   return <section className="safety-welcome" aria-label="Bienvenido a Berry Safety">
-    <span className="safety-welcome-eyebrow"><span/>Un equipo. Un mismo cuidado.</span>
+    <div className="safety-home-topline"><span className="safety-welcome-eyebrow"><span/>Un equipo. Un mismo cuidado.</span><a className="safety-home-account" href="#inicio-sesion"><LogIn size={16} aria-hidden="true"/>Mi cuenta<ArrowDownRight size={15} aria-hidden="true"/></a></div>
     <p className="safety-welcome-title">La seguridad<br/>{' '}empieza <em>contigo.</em></p>
-    <p className="safety-welcome-copy">Observa, actúa y cuida a tu equipo. Un solo espacio para tus inspecciones, acciones correctivas y documentos de seguridad.</p>
-    <SafetyScene/>
-    {onGuestAccess && <div className="safety-welcome-guest"><span className="safety-welcome-guest-icon"><Upload size={22}/></span><div><strong>¿Vienes a enviar tus documentos?</strong><p>Tu ATS, PETAR o checklist tiene su espacio.</p></div><button type="button" className="button" disabled={disabled} onClick={onGuestAccess}>Ir a Yo Seguro<ArrowRight size={17}/></button></div>}
-    <div className="safety-welcome-signature"><ShieldCheck size={15}/>Seguridad que se construye entre todos.<span>Berry Safety · Hortifrut</span></div>
+    <p className="safety-welcome-copy">Cada aporte cuenta. Comparte tus documentos, revisa un equipo y ayuda a cuidar a quienes trabajan contigo.</p>
+    {onGuestAccess && <section className="safety-home-public" aria-labelledby="safety-home-public-title">
+      <header className="safety-home-public-heading"><div><span className="safety-home-kicker">PARTICIPA SIN INICIAR SESIÓN</span><h2 id="safety-home-public-title">Yo Seguro<span aria-hidden="true">.</span></h2></div><button type="button" className="safety-home-hub" disabled={disabled} onClick={() => onGuestAccess()}>Ir a Yo Seguro<ArrowUpRight size={17} aria-hidden="true"/></button></header>
+      <p className="safety-home-prompt">¿Cómo quieres aportar hoy?</p>
+      <div className="safety-home-functions">{YO_SEGURO_FUNCTIONS.map(module => <button type="button" key={module.id} className={`safety-home-function safety-home-function-${module.id}`} disabled={disabled} aria-label={module.accessibleName} onClick={() => onGuestAccess(module.id)}>
+        <span className="safety-home-function-icon" aria-hidden="true">{module.id === 'documents' ? <Upload size={25} strokeWidth={1.6}/> : <FireExtinguisher size={27} strokeWidth={1.6}/>}</span>
+        <span className="safety-home-function-copy"><span className="safety-home-function-category">{module.category}</span><strong>{module.title}</strong><span className="safety-home-function-description">{module.description}</span></span>
+        <span className="safety-home-function-action">{module.action}<ArrowRight size={17} aria-hidden="true"/></span>
+      </button>)}</div>
+    </section>}
+    <div className="safety-welcome-signature"><ShieldCheck size={15} aria-hidden="true"/>Seguridad que se construye entre todos.<span>Berry Safety · Hortifrut</span></div>
   </section>;
 }
 

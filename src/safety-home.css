@@ -1,0 +1,69 @@
+/* Inicio reflects the working functions of Yo Seguro, using Berry's shared palette. */
+.treasury-access-main .safety-welcome { padding-top: 6px; }
+.safety-home-topline { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.safety-home-account { display: none; }
+.berry-sign-in-page .safety-welcome-title { font-size: clamp(42px, 4.3vw, 62px); line-height: 1.12; margin: 24px 0 18px; letter-spacing: -2.5px; }
+.berry-sign-in-page .safety-welcome-copy { max-width: 560px; font-size: 15px; line-height: 1.8; }
+.safety-home-public { margin-top: 32px; padding-top: 25px; border-top: 1px solid var(--safety-border); }
+.safety-home-public-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.safety-home-kicker { font-size: 10px; font-weight: 600; letter-spacing: 1.1px; color: var(--safety-text-secondary); }
+.safety-home-public-heading h2 { margin-top: 6px; font: 650 28px/1.2 'Manrope Variable', sans-serif; letter-spacing: -.8px; color: var(--safety-text); }
+.safety-home-public-heading h2 > span { color: var(--safety-olive-700); }
+.safety-home-hub { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 0 8px 10px; font-size: 12px; font-weight: 600; color: var(--safety-action); white-space: nowrap; }
+.safety-home-prompt { margin-top: 10px; color: var(--safety-text-secondary); font-size: 14px; line-height: 1.6; }
+.safety-home-functions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px; margin-top: 18px; }
+.safety-home-function { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 22px; text-align: left; border: 1px solid var(--safety-border); border-radius: 18px; background: var(--safety-surface); color: var(--safety-text); box-shadow: var(--workspace-card-shadow); }
+.safety-home-function-review { background: var(--safety-surface-wash); }
+.safety-home-function-icon { display: grid; place-items: center; width: 46px; height: 46px; flex-shrink: 0; border: 1px solid var(--safety-border); border-radius: 13px; background: var(--safety-selected); color: var(--safety-olive-700); }
+.safety-home-function-review .safety-home-function-icon { color: var(--safety-action); background: var(--safety-surface-soft); }
+.safety-home-function-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; margin-top: 20px; }
+.safety-home-function-category { font-size: 10px; line-height: 1.5; color: var(--safety-text-secondary); letter-spacing: .5px; }
+.safety-home-function-copy > strong { margin-top: 5px; font: 650 20px/1.3 'Manrope Variable', sans-serif; letter-spacing: -.4px; text-wrap: balance; }
+.safety-home-function-description { margin-top: 10px; font-size: 13px; line-height: 1.75; color: var(--safety-text-secondary); }
+.safety-home-function-action { display: flex; align-items: center; justify-content: space-between; align-self: stretch; gap: 12px; padding-top: 16px; margin-top: 20px; border-top: 1px solid var(--safety-border); font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--safety-action); }
+.safety-home-function-action > svg { flex-shrink: 0; }
+.safety-home-function:hover:enabled { border-color: var(--safety-olive-700); box-shadow: var(--workspace-card-shadow-hover); }
+.safety-home-function:active:enabled { background: var(--safety-selected); }
+.safety-home-hub:hover:enabled { text-decoration: underline; text-underline-offset: 4px; }
+.safety-home-function:disabled, .safety-home-hub:disabled { opacity: .6; cursor: wait; }
+.safety-welcome :is(.safety-home-function, .safety-home-hub, .safety-home-account):focus-visible { outline: 3px solid var(--sign-in-accent); outline-offset: 4px; }
+.safety-welcome .safety-welcome-signature { margin-top: 24px; font-size: 11px; }
+
+@media (min-width: 851px) and (max-width: 1100px) {
+  .safety-home-function { padding: 18px; display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 14px; }
+  .safety-home-function-icon { width: 44px; height: 44px; }
+  .safety-home-function-copy { margin-top: 0; }
+  .safety-home-function-action { grid-column: 2; margin-top: 14px; padding-top: 12px; }
+}
+@media (max-width: 850px) {
+  .safety-home-account { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 12px; font-weight: 600; color: var(--safety-action); white-space: nowrap; text-decoration: none; }
+  .safety-home-account > svg:first-child { display: none; }
+  .berry-sign-in-page .safety-welcome-title { font-size: 46px; margin-top: 16px; letter-spacing: -1.8px; }
+  .safety-home-public { margin-top: 24px; padding-top: 20px; }
+}
+@media (max-width: 540px) {
+  .safety-home-topline { gap: 8px; }
+  .safety-home-topline .safety-welcome-eyebrow { font-size: 10px; letter-spacing: 0; gap: 7px; }
+  .safety-home-account { font-size: 11px; }
+  .berry-sign-in-page .safety-welcome-title { font-size: clamp(33px, 9.2vw, 43px); line-height: 1.15; margin: 12px 0 16px; letter-spacing: -1.4px; }
+  .berry-sign-in-page .safety-welcome-copy { font-size: 14px; line-height: 1.75; }
+  .safety-home-public-heading { flex-wrap: wrap; gap: 4px 10px; }
+  .safety-home-kicker { font-size: 9px; letter-spacing: .7px; }
+  .safety-home-public-heading h2 { font-size: 27px; }
+  .safety-home-hub { padding-left: 0; gap: 5px; font-size: 11px; }
+  .safety-home-prompt { font-size: 13px; }
+  .safety-home-functions { gap: 12px; margin-top: 14px; }
+  .safety-home-function { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; padding: 18px 16px; border-radius: 15px; }
+  .safety-home-function-icon { width: 40px; height: 44px; border-radius: 12px; }
+  .safety-home-function-copy { margin-top: 0; }
+  .safety-home-function-category { font-size: 10px; letter-spacing: .1px; }
+  .safety-home-function-copy > strong { font-size: 18px; margin-top: 4px; }
+  .safety-home-function-description { font-size: 12px; line-height: 1.7; margin-top: 7px; }
+  .safety-home-function-action { grid-column: 2; font-size: 12px; margin-top: 12px; padding-top: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .safety-home-function { transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease; }
+}
+@media (forced-colors: active) {
+  .safety-home-function, .safety-home-function-icon { border-color: ButtonText; background: Canvas; color: ButtonText; }
+}

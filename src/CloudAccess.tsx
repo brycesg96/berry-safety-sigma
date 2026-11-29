@@ -6,6 +6,7 @@ import { SignInBackdrop, SignInCard } from './components/ui/sign-in-card-2';
 import { WorkspaceAdminNavigation } from './WorkspaceUI';
 import { HortifrutLogo } from './HortifrutLogo';
 import { SafetyWelcome } from './SafetyWelcome';
+import type { YoSeguroModule } from './yo-seguro-functions';
 import { clearOfflineCache } from './offline-store';
 import { ProfileOrganizationFields } from './OrganizationFields';
 import { organizationCatalogReady, profileOrganizationErrors } from './organization';
@@ -41,7 +42,7 @@ function rememberEmail(email: string) { try { if (email) localStorage.setItem(re
 const blank = (): ProfileForm => ({ full_name: '', area: '', job_title: '', management: '' });
 const fieldsOf = (profile: CloudProfile): ProfileForm => ({ full_name: profile.full_name, area: profile.area, job_title: profile.job_title, management: profile.management || '' });
 
-export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, initialSection = 'workspace' }: { exit: ExitConfirmation; onReturn?: () => void; onGuestAccess?: () => void; onSessionChange?: (authenticated: boolean) => void; initialSection?: 'profile' | 'admin' | 'dashboard' | 'organization' | 'emergency' | 'workspace' }) {
+export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, initialSection = 'workspace' }: { exit: ExitConfirmation; onReturn?: () => void; onGuestAccess?: (module?: YoSeguroModule) => void; onSessionChange?: (authenticated: boolean) => void; initialSection?: 'profile' | 'admin' | 'dashboard' | 'organization' | 'emergency' | 'workspace' }) {
   const catalogState = useOrganizationCatalog();
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
@@ -283,7 +284,7 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
           <button type="button" className="cloud-logout" disabled={!!busy||reportBusy} onClick={() => { setRecoveryRequest(false); setLoginError(''); }}>Volver a iniciar sesión</button>
         </> : !session ? <>
           <div className="eyebrow">TU ESPACIO DE SEGURIDAD</div>
-          <h1 ref={heading} tabIndex={-1}>Inicia sesión</h1>
+          <h1 id="inicio-sesion" ref={heading} tabIndex={-1}>Inicia sesión</h1>
           <p className="cloud-account-intro">Accede con tu cuenta de Berry Safety.</p>
           <form onSubmit={event => { event.preventDefault(); void login(); }}>
             <Field label="Correo electrónico" required>{props => <div className="sign-in-input"><Mail size={18} aria-hidden="true"/><input {...props} type="email" autoComplete="username" autoCapitalize="none" required maxLength={254} value={email} disabled={!!busy} onChange={event => { setEmail(event.target.value); setLoginError(''); }}/></div>}</Field>

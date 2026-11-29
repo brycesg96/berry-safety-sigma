@@ -1,3 +1,4 @@
+import { yoSeguroModuleFromSlug, yoSeguroModuleSlug } from './yo-seguro-functions';
 import { SafetyScene, SafetyDocumentHelp } from './SafetyWelcome';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { YoSeguroHub, YoSeguroModuleHeader } from './YoSeguroHub';
@@ -22,7 +23,7 @@ const emptyFiles=():Record<SafetyKind,GuestIntent[]>=>({ATS:[],PETAR:[],CHECKLIS
 const dateTime=(value:string|number)=>new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value));
 const size=(bytes:number)=>bytes<1048576?`${Math.ceil(bytes/1024)} KB`:`${(bytes/1048576).toFixed(1)} MB`;
 export default function YoSeguroGuest({onBack}:{onBack:()=>void}) {
- const [view,setView]=useState<YoSeguroFunction>(()=>new URL(location.href).searchParams.get('funcion')==='documentos'?'documents':new URL(location.href).searchParams.get('funcion')==='equipos'?'review':'hub');
+ const [view,setView]=useState<YoSeguroFunction>(()=>yoSeguroModuleFromSlug(new URL(location.href).searchParams.get('funcion')));
  const [catalog,setCatalog]=useState<YoManagement[]>([]),[sites,setSites]=useState<YoSite[]>([]),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0),[catalogError,setCatalogError]=useState('');
  const [values,setValues]=useState(fresh),[kinds,setKinds]=useState<SafetyKind[]>(['ATS']),[files,setFiles]=useState(emptyFiles),[batch,setBatch]=useState<BatchIntent|null>(null);
  const [busy,setBusy]=useState(false),[phase,setPhase]=useState(''),[error,setError]=useState(''),[receipt,setReceipt]=useState<GuestReceipt|null>(null);
@@ -34,7 +35,7 @@ export default function YoSeguroGuest({onBack}:{onBack:()=>void}) {
  usePendingChanges(dirty||busy);const exit=useExitConfirmation(dirty||busy);
  const current=catalog.find(m=>m.areas.some(a=>a.id===values.area)),area=current?.areas.find(a=>a.id===values.area);
  const site=sites.find(s=>s.id===values.site),zone=site?.zones.find(z=>z.id===values.zone),facility=zone?.facilities.find(f=>f.id===values.facility);
- useEffect(()=>{const url=new URL(location.href);if(view==='hub')url.searchParams.delete('funcion');else url.searchParams.set('funcion',view==='documents'?'documentos':'equipos');history.replaceState(history.state,'',url);window.scrollTo({top:0,behavior:'instant'});},[view]);
+ useEffect(()=>{const url=new URL(location.href);if(view==='hub')url.searchParams.delete('funcion');else url.searchParams.set('funcion',yoSeguroModuleSlug(view));history.replaceState(history.state,'',url);window.scrollTo({top:0,behavior:'instant'});},[view]);
  useEffect(()=>{live.current=true;const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);const old=document.title;document.title='Yo Seguro · Berry Safety';return()=>{live.current=false;document.title=old;window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
  useEffect(()=>{if(view!=='documents')return;let active=true;setLoading(true);setCatalogError('');void Promise.all([yoSeguroCatalog(),yoSeguroLocations()]).then(([rows,places])=>{if(active){setCatalog(rows);setSites(places);setValues(v=>{const management=rows.find(m=>m.areas.some(a=>a.id===v.area));const nextSite=places.find(s=>s.id===v.site);return {...v,management:management?.id||'',area:management?v.area:'',site:nextSite?.id||'',zone:nextSite?.zones.some(z=>z.id===v.zone)?v.zone:'',facility:nextSite?.zones.find(z=>z.id===v.zone)?.facilities.some(f=>f.id===v.facility)?v.facility:''};});}}).catch(problem=>{if(active){setCatalog([]);setSites([]);setCatalogError(problem instanceof Error?problem.message:'No pudimos cargar las listas.');}}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[retry,view]);
  useEffect(()=>{if(receipt){window.scrollTo({top:0});done.current?.focus({preventScroll:true});}},[receipt]);
