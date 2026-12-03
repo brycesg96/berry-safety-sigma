@@ -24,6 +24,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { ArrowLeft, ArrowRight, ArrowUpRight, Building2, CalendarDays, CalendarX2, Camera, Clock3, Check, CheckCheck, ChevronRight, CircleCheck, ClipboardCheck, ClipboardList, Download, FileCheck2, FileSpreadsheet, FileText, HelpCircle, ImagePlus, Inbox, Info, LayoutGrid, Leaf, LoaderCircle, LockKeyhole, LogOut, Mail, Menu, MoreHorizontal, Pencil, Plus, Search, Send, ShieldCheck, Settings2, Sparkles, Trash2, X } from 'lucide-react';
 import { Badge, Brand, Field, Modal, Stepper } from './components';
 import { PhotoViewer } from './PhotoViewer';
+import { ObservationSummary } from './ObservationSummary';
 import type { Evidence, Inspection, Observation } from './model';
 import { emailValid, formatDate, initials, hasInspectionContent, loadInspections, newInspection, newObservation, setObservationClosingDate, persistInspection, preparePhoto, removeInspection, stepNames, validateStep } from './model';
 import { ReportSendForm } from './ReportSendForm';
@@ -555,7 +556,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
               </div>}
 
               {draft.step === 2 && <div className="form-body summary-body"><div className="summary-stats"><div><strong>{draft.observations.length.toString().padStart(2, '0')}</strong><span>Observaciones</span></div>{(['alta', 'media', 'baja'] as const).map(s => <div key={s}><strong className={`count-${s}`}>{counts[s].toString().padStart(2, '0')}</strong><Badge severity={s} /></div>)}</div>
-                {!draft.observations.length ? <div className="success-note"><CircleCheck size={22} /><div><strong>Sin observaciones registradas</strong><p>Añade una observación para continuar con el informe.</p></div></div> : <div className="review-observations-grid">{draft.observations.map((o, i) => <div className="review-observation" key={o.id}><div className="review-observation-top"><span className="observation-index">{String(i + 1).padStart(2, '0')}</span><Badge severity={o.severity} /><button className="text-button" aria-label={`Editar observación ${i + 1}`} onClick={() => goToStep(1, o.id)}><Pencil size={14} />Editar</button></div><h3>{o.description}</h3><p><span>Acción a tomar</span>{o.correctiveAction}</p><div className="review-meta"><CalendarDays size={15} />Fecha de Cierre: {formatDate(o.dueDate)}<span /><Camera size={15} />{o.photos.length} {o.photos.length === 1 ? 'foto' : 'fotos'}</div>{o.photos.length > 0 && <div className="review-photos">{o.photos.map(p => <button key={p.id} aria-label={`Ver evidencia ${p.name}`} onClick={() => setPreviewPhoto(p)}><img src={p.data} alt={p.name} /></button>)}</div>}</div>)}</div>}
+                {!draft.observations.length ? <div className="success-note"><CircleCheck size={22} /><div><strong>Sin observaciones registradas</strong><p>Añade una observación para continuar con el informe.</p></div></div> : <ObservationSummary observations={draft.observations} onEdit={id => goToStep(1, id)} onPreview={setPreviewPhoto}/>}
                 <button className="button button-outline full-width" onClick={() => goToStep(1, undefined, true)}><Plus size={17} />{draft.observations.length ? 'Añadir o editar observaciones' : 'Añadir una observación'}</button>
               </div>}
 

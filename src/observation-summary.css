@@ -1,0 +1,60 @@
+.app-shell .review-observations-grid { align-items: stretch; }
+.app-shell .review-observations-grid > .uniform-review { display: flex; flex-direction: column; padding: 20px; border-radius: 15px; container-type: inline-size; }
+.app-shell .uniform-review .review-observation-top { min-height: 44px; margin: 0 0 12px; gap: 9px; }
+.app-shell .uniform-review .review-observation-top .text-button { min-height: 44px; }
+.app-shell .uniform-review .review-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; block-size: 6.2em; overflow: hidden; font-size: 15px; line-height: 1.55; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--safety-text); }
+.app-shell .uniform-review .review-correction { margin-top: 16px; }
+.app-shell .uniform-review .review-correction-label { display: block; margin-bottom: 6px; font-size: 11px; line-height: 1.6; font-weight: 500; color: var(--safety-text-secondary); }
+.app-shell .uniform-review .review-correction-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; block-size: 4.95em; overflow: hidden; margin: 0; font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--safety-text); }
+.app-shell .uniform-review .review-card-footer { display: grid; grid-template-rows: minmax(26px, auto) 44px; gap: 3px; margin-top: 14px; }
+.app-shell .uniform-review .review-card-date { display: flex; align-items: baseline; gap: 7px; min-width: 0; font-size: 12px; line-height: 1.7; color: var(--safety-text-secondary); }
+.app-shell .uniform-review .review-card-date > svg { flex-shrink: 0; align-self: center; }
+.app-shell .uniform-review .review-card-date time { white-space: nowrap; }
+.app-shell .uniform-review .review-footer-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 108px); align-items: center; gap: 8px; min-height: 44px; }
+.app-shell .uniform-review .review-photo-count { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; line-height: 1.5; color: var(--safety-text-secondary); }
+.app-shell .uniform-review .review-photo-count > svg { flex-shrink: 0; }
+.app-shell .uniform-review .review-read-more { justify-self: end; justify-content: flex-end; min-width: 0; min-height: 44px; padding: 6px 0 6px 4px; font-size: 12px; line-height: 1.4; white-space: normal; text-align: right; }
+.app-shell .uniform-review .review-read-more > svg { flex-shrink: 0; }
+.app-shell .uniform-review .review-photos-compact { display: grid; grid-template-columns: repeat(var(--review-thumbnails, 3), minmax(0, 72px)); gap: 8px; align-items: start; block-size: 72px; min-height: 72px; margin: 12px 0 0; }
+.app-shell .uniform-review .review-photos-compact button { position: relative; display: block; width: 100%; height: auto; aspect-ratio: 1; min-width: 0; max-height: 72px; padding: 0; border: 1px solid var(--safety-border); border-radius: 9px; overflow: hidden; }
+.app-shell .uniform-review .review-photos-compact img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.review-photo-more { position: absolute; inset: 0; display: grid; place-items: center; background: #183f32c9; color: #fff; font-size: 19px; font-weight: 650; }
+.app-shell .uniform-review .review-photos-compact button:hover { border-color: var(--safety-action); }
+.observation-summary-detail { color: var(--safety-text); }
+.summary-detail-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 24px; }
+.summary-detail-meta > span:last-child { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 13px; line-height: 1.6; color: var(--safety-text-secondary); }
+.summary-detail-section + .summary-detail-section { margin-top: 24px; }
+.observation-summary-detail .summary-detail-section h3 { margin: 0 0 10px; font-size: 14px; line-height: 1.6; font-weight: 600; color: var(--safety-text-secondary); }
+.observation-summary-detail .summary-detail-section p { margin: 0; font-size: 15px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--safety-text); }
+.summary-gallery-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; scroll-margin-top: 16px; }
+.summary-gallery-heading > span { font-size: 12px; font-weight: 400; }
+.summary-detail-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr)); gap: 14px; }
+.summary-detail-gallery > button { display: flex; flex-direction: column; padding: 0; min-width: 0; overflow: hidden; border: 1px solid var(--safety-border); border-radius: 11px; color: var(--safety-text); background: var(--safety-surface); text-align: left; }
+.summary-detail-gallery img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.summary-detail-gallery button > span { display: block; padding: 8px 10px; font-size: 12px; line-height: 1.5; }
+.summary-detail-gallery > button:hover { border-color: var(--safety-action); }
+.summary-detail-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--safety-border); }
+.summary-detail-actions .button { min-height: 44px; }
+@container (max-width: 200px) {
+  .app-shell .uniform-review .review-observation-top { display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: 32px 44px; gap: 8px; }
+  .app-shell .uniform-review .review-observation-top > .text-button { grid-column: 1 / -1; justify-self: end; }
+}
+@container (max-width: 140px) {
+  .app-shell .uniform-review .review-observation-top { grid-template-columns: minmax(0, 1fr); grid-template-rows: 32px 32px 44px; }
+  .app-shell .uniform-review .review-observation-top > .severity-badge { justify-self: start; max-width: 100%; padding-inline: 4px; }
+  .app-shell .uniform-review .review-card-date > svg { display: none; }
+  .app-shell .uniform-review .review-card-date time { white-space: normal; overflow-wrap: anywhere; }
+  .app-shell .uniform-review .review-card-footer { grid-template-rows: auto 66px; }
+  .app-shell .uniform-review .review-footer-actions { grid-template-columns: minmax(0, 1fr); grid-template-rows: 22px 44px; gap: 0; }
+  .app-shell .uniform-review .review-read-more { padding-left: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 600px) {
+  .app-shell .review-observations-grid > .uniform-review { padding: 16px; }
+  .app-shell .uniform-review .review-observation-top { gap: 7px; }
+  .summary-detail-meta { gap: 10px; }
+  .summary-detail-gallery { grid-template-columns: repeat(auto-fill, minmax(min(100%, 110px), 1fr)); gap: 12px; }
+  .summary-detail-actions > .button { flex: 1 1 160px; justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .uniform-review .review-photos-compact button, .summary-detail-gallery > button { transition: border-color .16s ease; }
+}

@@ -58,3 +58,9 @@ La referencia `v-skeleton-8` se adapta a las formas de Berry: acceso con Yo Segu
 Un único brillo suave recorre la superficie con `transform`, sin desplazar controles ni animar cada bloque. Se desactiva al reducir movimiento y en alto contraste. Las siluetas son decorativas, no reciben foco y se acompañan de un mensaje de estado accesible. La navegación de consulta conserva el contenido real durante las actualizaciones en segundo plano.
 
 La página HTML inicial comparte la misma hoja de estilos y ya muestra la identidad de Berry antes de descargar JavaScript. React la sustituye al arrancar; el comportamiento funciona también con la ruta de publicación y el modo sin conexión existentes.
+
+## Lectura y evidencias del resumen
+
+`ObservationSummary.tsx` mantiene las tarjetas del paso Resumen con altura y zonas alineadas. El recorte visual de cuatro líneas de descripción y tres de acción se acompaña de «Ver completo» cuando hay desbordamiento real, recalculado al cambiar el texto, las fuentes o el ancho. El detalle conserva la lectura íntegra y permite volver a editar la observación exacta.
+
+Las fotografías mantienen una banda de altura constante: hasta tres miniaturas visibles y «+N» para las restantes. La galería permite seleccionar todas las fotos, incluida la octava, y abrir el visor/editor existente sin cambiar las demás evidencias. No se recortan los datos ni el informe. La navegación con teclado mantiene el foco al cerrar cada diálogo y respeta movimiento reducido.
