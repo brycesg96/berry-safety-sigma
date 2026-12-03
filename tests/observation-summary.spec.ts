@@ -33,7 +33,10 @@ for (const width of [1440, 768, 390, 320]) test(`el resumen mantiene altura, tex
   await expect(detail.getByRole('heading', { name: /Evidencia fotográfica/ })).toBeFocused();
   await detail.getByRole('button', { name: 'Volver al resumen', exact: true }).click();
   await expect(galleryTrigger).toBeFocused();
-  for (const zoom of ['150%', '200%']) { await page.evaluate(value => document.documentElement.style.zoom = value, zoom); await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); }
+  for (const zoom of ['150%', '200%']) { await page.evaluate(value => document.documentElement.style.zoom = value, zoom); await expect.poll(() => page.evaluate(() => {
+    const fits = document.documentElement.scrollWidth <= innerWidth;
+    return fits ? { fits } : { fits, viewport: innerWidth, scroll: document.documentElement.scrollWidth, offenders: [...document.querySelectorAll('body *')].filter(node => node.getBoundingClientRect().right > innerWidth + 1).slice(-8).map(node => ({ tag: node.tagName, class: node.getAttribute('class'), right: node.getBoundingClientRect().right })) };
+  }), { message: `El resumen debe caber a ${width}px con zoom ${zoom}` }).toMatchObject({ fits: true }); }
   await page.evaluate(() => document.documentElement.style.zoom = '100%');
   const stored = await page.evaluate(async () => { const { loadInspections } = await import('/src/model.ts'); return (await loadInspections()).find(draft => draft.id === 'summary-uniformity'); });
   expect(stored!.observations).toEqual(original.observations);
@@ -68,4 +71,21 @@ test('la galería permite editar la octava foto y conserva el texto y las demás
   expect(saved.observations[1].description).toBe(summaryDescription); expect(saved.observations[1].correctiveAction).toBe(summaryAction);
   expect(saved.observations[1].photos.slice(0, 7)).toEqual(original.observations[1].photos.slice(0, 7));
   expect(saved.observations[1].photos[7].data).not.toBe(original.observations[1].photos[7].data);
+});
+
+test('el estado de guardado y el logotipo permanecen dentro de la barra con texto ampliado', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await mockDirectory(page); await page.goto('./');
+  await insertSummaryFixture(page); await page.reload();
+  await page.getByRole('button', { name: 'Guardar', exact: true }).first().click();
+  await expect(page.locator('.topbar .save-status')).toContainText('Guardado en este navegador');
+  for (const width of [320, 768]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const zoom of ['150%', '200%']) {
+      await page.evaluate(value => document.documentElement.style.zoom = value, zoom);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const logo = (await page.locator('.topbar .hortifrut-logo').boundingBox())!;
+      expect(logo.x + logo.width).toBeLessThanOrEqual(width + 1);
+    }
+    await page.evaluate(() => document.documentElement.style.zoom = '100%');
+  }
 });

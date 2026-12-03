@@ -1,4 +1,6 @@
 .app-shell .review-observations-grid { align-items: stretch; }
+.app-shell .inspection-editor:has(.summary-body) { container-type: inline-size; }
+.app-shell:has(.summary-body) .topbar { container-type: inline-size; height: auto; min-height: 78px; padding-block: 6px; }
 .app-shell .review-observations-grid > .uniform-review { display: flex; flex-direction: column; padding: 20px; border-radius: 15px; container-type: inline-size; }
 .app-shell .uniform-review .review-observation-top { min-height: 44px; margin: 0 0 12px; gap: 9px; }
 .app-shell .uniform-review .review-observation-top .text-button { min-height: 44px; }
@@ -35,6 +37,44 @@
 .summary-detail-gallery > button:hover { border-color: var(--safety-action); }
 .summary-detail-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--safety-border); }
 .summary-detail-actions .button { min-height: 44px; }
+/* Browser text zoom can narrow the editor without changing viewport media queries. */
+@container (max-width: 600px) {
+  .app-shell:has(.summary-body) .topbar-right { min-width: 0; flex-shrink: 1; flex-wrap: wrap; justify-content: flex-end; }
+  .app-shell:has(.summary-body) .topbar .save-status > span, .app-shell:has(.summary-body) .topbar .header-demo-badge { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-shell .inspection-editor:has(.summary-body) .page-heading { flex-wrap: wrap; }
+  .app-shell .inspection-editor:has(.summary-body) .page-heading > div { min-width: 0; max-width: 100%; }
+  .app-shell .inspection-editor:has(.summary-body) .title-row { flex-wrap: wrap; }
+  .app-shell .inspection-editor:has(.summary-body) .page-heading h1 { overflow-wrap: anywhere; }
+  .app-shell .inspection-editor:has(.summary-body) .stepper { gap: 4px; padding: 8px 8px 0; }
+  .app-shell .inspection-editor:has(.summary-body) .stepper .step { flex-direction: row; justify-content: center; align-items: center; min-height: 48px; padding: 6px 0; }
+  .app-shell .inspection-editor:has(.summary-body) .stepper .step::after, .app-shell .inspection-editor:has(.summary-body) .step-chevron { display: none; }
+  .app-shell .inspection-editor:has(.summary-body) .step-number { width: 34px; height: 34px; font-size: 12px; }
+  .app-shell .inspection-editor:has(.summary-body) .step-label { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-shell .inspection-editor:has(.summary-body) .stepper-current { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 4px 6px 0; padding: 10px 0 13px; border-top: 1px solid var(--safety-border); font-size: 13px; line-height: 1.5; }
+  .app-shell .inspection-editor:has(.summary-body) .stepper-current > span { font-size: 11px; }
+  .app-shell .inspection-editor:has(.summary-body) .form-card-heading h2 { overflow-wrap: anywhere; }
+}
+@container (max-width: 180px) {
+  .app-shell:has(.summary-body) .topbar .breadcrumbs, .app-shell:has(.summary-body) .topbar .save-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-shell:has(.summary-body) .topbar-right { gap: 0; }
+  .app-shell:has(.summary-body) .topbar-right > button { white-space: normal; }
+}
+@container (max-width: 360px) {
+  .app-shell .inspection-editor:has(.summary-body) .form-card-heading > .heading-icon { display: none; }
+}
+@container (max-width: 240px) {
+  .app-shell .inspection-editor:has(.summary-body) .save-exit { margin: 0 0 0 auto; }
+  .app-shell .inspection-editor:has(.summary-body) .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .inspection-editor:has(.summary-body) .stepper > button:last-of-type { grid-column: 1 / -1; }
+  .app-shell .inspection-editor:has(.summary-body) .stepper-current { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .app-shell .summary-body .summary-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
+  .app-shell .summary-body .summary-stats > div:nth-child(2) { border-right: 0; }
+  .app-shell .summary-body .summary-stats > div > span { max-width: 100%; overflow-wrap: anywhere; }
+}
+@container (max-width: 150px) {
+  .app-shell .summary-body .summary-stats { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .summary-body .summary-stats > div { border-right: 0; }
+}
 @container (max-width: 200px) {
   .app-shell .uniform-review .review-observation-top { display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: 32px 44px; gap: 8px; }
   .app-shell .uniform-review .review-observation-top > .text-button { grid-column: 1 / -1; justify-self: end; }
@@ -49,6 +89,7 @@
   .app-shell .uniform-review .review-read-more { padding-left: 0; overflow-wrap: anywhere; }
 }
 @media (max-width: 600px) {
+  .app-shell:has(.summary-body) .topbar { min-height: 63px; }
   .app-shell .review-observations-grid > .uniform-review { padding: 16px; }
   .app-shell .uniform-review .review-observation-top { gap: 7px; }
   .summary-detail-meta { gap: 10px; }

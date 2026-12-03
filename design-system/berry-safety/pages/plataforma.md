@@ -44,3 +44,5 @@ Se adopta la animación de siluetas de la referencia v-skeleton-8 sobre las comp
 Las tarjetas del resumen reservan las mismas zonas para cabecera, descripción, acción, fecha y fotografías. La descripción muestra hasta cuatro líneas y la acción hasta tres. Cuando el contenido supera ese espacio, «Ver completo» abre un diálogo con ambos textos íntegros. Esta presentación no limita ni modifica el texto almacenado, el formulario de edición o los informes exportados.
 
 Se muestran hasta tres miniaturas y un contador de las restantes sobre la última. Ese contador abre la galería completa de la observación; cada imagen mantiene el visor y el editor existentes. La franja de fotografías conserva su altura con cero u ocho imágenes. En anchos muy reducidos se muestran menos miniaturas para mantenerlas seleccionables. Al cerrar el detalle o la galería, el foco vuelve al control de origen.
+
+El resumen también adapta la barra superior, los pasos y su cabecera al ancho disponible cuando se amplía el texto. Los mensajes de guardado mantienen su anuncio accesible y el logotipo permanece dentro de la barra, conservando los controles de navegación.
