@@ -48,3 +48,13 @@ Abrir Select nunca enfoca su búsqueda: la misma regla se aplica con toque, láp
 ## Presentación común de la plataforma
 
 `workspace-theme.css` extiende la paleta de Inicio y Yo Seguro al espacio de trabajo, los formularios, listados y administración. Sus tokens se organizan en valores de marca, alias semánticos y propiedades de componentes. Las transiciones nuevas afectan color y sombra; los controles conservan sus posiciones. Se reutilizan los efectos existentes y su cancelación con movimiento reducido. La navegación de cada sección anuncia su ubicación actual con `aria-current`. Los formatos Excel/PDF y las operaciones de datos conservan su implementación.
+
+## Siluetas durante la carga
+
+La referencia `v-skeleton-8` se adapta a las formas de Berry: acceso con Yo Seguro, navegación lateral, tarjetas, listados y formulario de inspección. `src/components/ui/v-skeleton-8.tsx` compone las variantes; el primitivo local `v-skeleton-8-utils/skeleton.tsx` dibuja los bloques. Se usan React, TypeScript y los estilos existentes, sin incorporar Tailwind ni dependencias adicionales.
+
+`LoadingState` muestra la silueta correspondiente mientras la consulta o la descarga del módulo siga pendiente. El resultado o el error sustituyen la carga; no se añaden tiempos mínimos, porcentajes simulados ni registros ficticios. El cierre de sesión sigue disponible mientras se verifica el perfil. El envío de una inspección conserva sus etapas reales de preparación, solicitud y comprobación.
+
+Un único brillo suave recorre la superficie con `transform`, sin desplazar controles ni animar cada bloque. Se desactiva al reducir movimiento y en alto contraste. Las siluetas son decorativas, no reciben foco y se acompañan de un mensaje de estado accesible. La navegación de consulta conserva el contenido real durante las actualizaciones en segundo plano.
+
+La página HTML inicial comparte la misma hoja de estilos y ya muestra la identidad de Berry antes de descargar JavaScript. React la sustituye al arrancar; el comportamiento funciona también con la ruta de publicación y el modo sin conexión existentes.

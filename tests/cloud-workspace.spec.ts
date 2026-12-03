@@ -299,12 +299,12 @@ test('la consulta y la apertura de un borrador esperan los datos reales sin most
  await context.route(`${project}/rest/v1/berry_inspections?*`,async route=>{await listReady;await route.fallback();});
  try{
   await page.locator('.sidebar-nav').getByRole('button',{name:'Mis inspecciones',exact:true}).click();
-  await expect(page.locator('.operation-card')).toContainText('Consultando tus inspecciones');await expect(page.getByRole('heading',{name:'No encontramos inspecciones',exact:true})).toHaveCount(0);
-  releaseList();await expect(page.locator('.inspection-list-row')).toContainText(draft.area);await expect(page.locator('.operation-card')).toHaveCount(0);
+  await expect(page.locator('.berry-loading-state')).toContainText('Consultando tus inspecciones');await expect(page.locator('[data-skeleton-layout=inspections]')).toBeVisible();await expect(page.getByRole('heading',{name:'No encontramos inspecciones',exact:true})).toHaveCount(0);
+  releaseList();await expect(page.locator('.inspection-list-row')).toContainText(draft.area);await expect(page.locator('.berry-loading-state')).toHaveCount(0);
   await context.route(`${project}/storage/v1/object/**`,async route=>{await photoReady;await route.fallback();});
   await page.locator('.inspection-list-row').getByRole('button',{name:'Continuar',exact:true}).click();
-  await expect(page.locator('.operation-card')).toContainText('Abriendo el borrador');await expect(page.getByRole('textbox',{name:'Descripción',exact:true})).toHaveCount(0);
-  releasePhoto();await expect(page.getByRole('textbox',{name:'Descripción',exact:true})).toHaveValue('Hallazgo conservado');await expect(page.locator('.operation-card')).toHaveCount(0);expect(state.saves).toBe(0);expect(state.sends).toBe(0);
+  await expect(page.locator('.berry-loading-state')).toContainText('Abriendo el borrador');await expect(page.locator('[data-skeleton-layout=editor]')).toBeVisible();await expect(page.getByRole('textbox',{name:'Descripción',exact:true})).toHaveCount(0);
+  releasePhoto();await expect(page.getByRole('textbox',{name:'Descripción',exact:true})).toHaveValue('Hallazgo conservado');await expect(page.locator('.berry-loading-state')).toHaveCount(0);expect(state.saves).toBe(0);expect(state.sends).toBe(0);
  }finally{releaseList();releasePhoto();}
 });
 

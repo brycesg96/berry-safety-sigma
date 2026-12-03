@@ -7,9 +7,38 @@
     <meta name="description" content="Inspecciones de seguridad y salud en el trabajo. Registra observaciones, añade evidencias y prepara tus informes con Berry." />
     <title>Berry · Inspecciones SST</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/components/ui/v-skeleton-8.css" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="berry-loading-state is-full-page berry-bootstrap" aria-busy="true">
+        <h1 class="berry-loading-screen-heading">Berry Safety</h1>
+        <header class="berry-loading-header"><div class="berry-loading-wordmark"><img src="/favicon.svg" width="32" height="32" alt=""/>berry.</div><img src="/brand/hortifrut-compact.png" alt="Hortifrut" width="40" height="46"/></header>
+        <div class="berry-loading-content">
+          <p class="berry-loading-status" role="status" aria-live="polite">Preparando Berry Safety…</p>
+          <div class="berry-skeleton-frame" aria-hidden="true">
+            <div class="berry-skeleton-access">
+              <div class="berry-skeleton-welcome">
+                <div class="berry-skeleton-block berry-skeleton-eyebrow"></div>
+                <div class="berry-skeleton-headline"><div class="berry-skeleton-block"></div><div class="berry-skeleton-block"></div></div>
+                <div class="berry-skeleton-lines"><div class="berry-skeleton-block"></div><div class="berry-skeleton-block"></div></div>
+                <div class="berry-skeleton-home-modules">
+                  <div class="berry-skeleton-surface berry-skeleton-module"><div class="berry-skeleton-block berry-skeleton-module-icon"></div><div class="berry-skeleton-lines"><div class="berry-skeleton-block"></div><div class="berry-skeleton-block"></div></div><div class="berry-skeleton-block berry-skeleton-module-action"></div></div>
+                  <div class="berry-skeleton-surface berry-skeleton-module"><div class="berry-skeleton-block berry-skeleton-module-icon"></div><div class="berry-skeleton-lines"><div class="berry-skeleton-block"></div><div class="berry-skeleton-block"></div></div><div class="berry-skeleton-block berry-skeleton-module-action"></div></div>
+                </div>
+              </div>
+              <div class="berry-skeleton-surface berry-skeleton-sign-in">
+                <div class="berry-skeleton-block berry-skeleton-module-icon"></div>
+                <div class="berry-skeleton-lines"><div class="berry-skeleton-block"></div><div class="berry-skeleton-block"></div></div>
+                <div class="berry-skeleton-field"><div class="berry-skeleton-block berry-skeleton-label"></div><div class="berry-skeleton-block berry-skeleton-input"></div></div>
+                <div class="berry-skeleton-field"><div class="berry-skeleton-block berry-skeleton-label"></div><div class="berry-skeleton-block berry-skeleton-input"></div></div>
+                <div class="berry-skeleton-block berry-skeleton-subtitle"></div><div class="berry-skeleton-block berry-skeleton-input"></div><div class="berry-skeleton-block berry-skeleton-label"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

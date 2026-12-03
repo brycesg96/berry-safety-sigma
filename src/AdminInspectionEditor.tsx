@@ -75,7 +75,7 @@ export function AdminInspectionEditor({ inspection, actor, isCurrent, onCancel, 
     <p className="notice">Los cambios se aplican al guardar y reemplazan el Excel de esta inspección. Los avances se conservan; las observaciones modificadas vuelven a Pendiente para su revisión. Los responsables seleccionados verán el informe en su cuenta.</p>
     <div className="admin-edit-tabs" role="tablist" aria-label="Secciones de edición">{['Información general', 'Observaciones', 'Cierre'].map((label, index) => <button type="button" role="tab" aria-selected={section === index} key={label} disabled={busy} onClick={() => setSection(index)}>{label}</button>)}</div>
     {error && <p role="alert" className="notice notice-error">{error}</p>}
-    {!people ? <LoadingState label="Consultando personas…"/> : <AccountDirectory.Provider value={people}><fieldset className="admin-edit-fields" disabled={busy || !!photoBusy || !!prepared}>
+    {!people ? <LoadingState label="Consultando personas…" layout="editor"/> : <AccountDirectory.Provider value={people}><fieldset className="admin-edit-fields" disabled={busy || !!photoBusy || !!prepared}>
       <div className="form-card liquid-glass-card"><LiquidGlassSurface/><div className="form-card-heading"><h2>{['Información general', 'Observaciones', 'Cierre de la inspección'][section]}</h2></div>
       {section === 0 && <GeneralSection draft={draft} errors={errors} patch={patch}/>}
       {section === 1 && <div className="form-body observation-body">

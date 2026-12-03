@@ -34,3 +34,7 @@ Las pruebas revisan contraste con axe, pantallas de 375/1440 px, navegación ent
 Mis inspecciones y Buzón comparten cabeceras, filtros, búsqueda y filas; se distinguen por su contexto, icono, prioridades y personas mostradas. Administración comparte esta base y añade navegación con descripciones, resúmenes reales de usuarios y catálogos, columnas numeradas y estadísticas del panel antes de sus filtros. Las tarjetas seleccionadas usan verde bosque; Cerradas conserva azul. No se cambia el significado de los colores de riesgos y levantamientos.
 
 Los estilos se cargan después de las capas existentes, limitados a estas superficies. No se desplazan controles mientras se escribe ni se añaden dependencias, fuentes remotas, imágenes externas o animaciones continuas. Los menús siguen usando Select y la búsqueda requiere foco explícito.
+
+## Carga de información
+
+Se adopta la animación de siluetas de la referencia v-skeleton-8 sobre las composiciones de Berry, con papel crema, blanco y verde bosque. Las variantes de acceso, listados, formulario, documentos y Yo Seguro comparten un único brillo decorativo. No se muestran controles de ejemplo utilizables ni datos inventados. El mensaje describe la operación real y la carga termina cuando responde la consulta. La preferencia de movimiento reducido deja las siluetas estáticas. Véase [Interacciones](../../../docs/INTERACCIONES.md).

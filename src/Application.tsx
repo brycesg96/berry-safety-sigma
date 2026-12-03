@@ -47,7 +47,7 @@ export default function Application() {
     finally { setLeaving(false); }
   };
   const exit = { ...guard, leave, leaving, error: exitError, request: () => { setExitError(''); guard.request(); } };
-  if (guestView) return <Suspense fallback={<LoadingState label="Preparando Yo Seguro…"/>}><YoSeguroGuest onBack={leaveGuest}/></Suspense>;
+  if (guestView) return <Suspense fallback={<LoadingState label="Preparando Yo Seguro…" layout="hub" fullPage/>}><YoSeguroGuest onBack={leaveGuest}/></Suspense>;
   return accountView
     ? <CloudAccess onGuestAccess={showGuest} exit={exit} onSessionChange={setAuthenticated} onReturn={allowLegacy ? () => navigate(false) : undefined} initialSection={accountSection}/>
     : <App exit={exit} onCloudAccess={section => navigate(true, section)}/>;
