@@ -11,9 +11,13 @@ permissions:
 
 jobs:
   browser:
-    name: Chromium · móvil y escritorio
+    name: Chromium · móvil y escritorio · parte ${{ matrix.shard }}/2
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,14 +31,14 @@ jobs:
       - name: Preparar lectura y validación de PDF
         run: sudo apt-get install -y poppler-utils
       - name: Ejecutar todos los recorridos
-        run: npm test -- --workers=2
+        run: npm test -- --workers=2 --shard=${{ matrix.shard }}/2
         env:
           CI: 'true'
       - name: Conservar resultados, capturas, videos y trazas
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: diagnostico-playwright
+          name: diagnostico-playwright-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
