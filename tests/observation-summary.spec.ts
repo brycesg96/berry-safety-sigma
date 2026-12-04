@@ -59,6 +59,11 @@ test('la galería permite editar la octava foto y conserva el texto y las demás
   await page.mouse.move(bounds.x + bounds.width * .7, bounds.y + bounds.height * .65, { steps: 5 }); await page.mouse.up();
   await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Editar imagen', exact: true })).toBeVisible();
+  const viewer = page.getByRole('dialog', { name: 'Evidencia fotográfica', exact: true });
+  const edited = await viewer.locator('.photo-full').getAttribute('src');
+  await page.keyboard.press('ArrowLeft'); await expect(viewer.getByRole('status')).toHaveText('Foto 7 de 8');
+  await page.keyboard.press('ArrowRight'); await expect(viewer.getByRole('status')).toHaveText('Foto 8 de 8');
+  await expect(viewer.locator('.photo-full')).toHaveAttribute('src', edited!);
   await page.keyboard.press('Escape');
   await expect(detail.locator('.summary-detail-gallery button')).toHaveCount(8);
   await expect(detail.locator('.summary-detail-gallery img').first()).toHaveAttribute('src', original.observations[1].photos[0].data);

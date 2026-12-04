@@ -42,7 +42,8 @@ test('empleador fijo, tres tipos, Otro con detalle y máximo 560', async ({ page
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Otro', exact: true })).toBeChecked();
   await expect(page.getByRole('combobox', { name: /Nombre completo/ }).first()).toHaveValue('Ana Torres');
-  await expect(page.locator('.responsibles .field-hint').first()).toContainText('ana@example.com');
+  await expect(page.locator('.responsibles .field-hint').first()).not.toContainText('ana@example.com');
+  expect(await page.evaluate(async () => { const { loadInspections } = await import('/src/model.ts'); return (await loadInspections()).find(item => item.ownerId === 'demo-admin')?.responsibles[0].email; })).toBe('ana@example.com');
   await expect(page.locator('.responsibles').getByRole('textbox', { name: 'Correo electrónico', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continuar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'RESULTADO DE LA INSPECCIÓN' })).toBeVisible();
@@ -55,7 +56,10 @@ test('selección por teclado, homónimos, correo automático y limpieza al cambi
   await expect(page.locator('.responsibles').getByRole('textbox', { name: 'Correo electrónico', exact: true })).toHaveCount(0);
   await input.fill('Ana'); await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(2);
   await input.press('ArrowDown'); await input.press('ArrowDown'); await input.press('Enter');
-  await expect(details).toHaveText('otra.ana@example.com');
+  await expect(details).not.toContainText('@');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).first().click();
+  await expect(page.getByText('Guardado en este navegador', { exact: true })).toBeAttached();
+  expect(await page.evaluate(async () => { const { loadInspections } = await import('/src/model.ts'); return (await loadInspections()).find(item => item.ownerId === 'demo-admin')?.responsibles[0].email; })).toBe('otra.ana@example.com');
   await expect(input).toHaveValue('Ana Torres');
   await input.fill('José'); await expect(details).not.toContainText('@');
   await expect(details).toHaveText('Busca por nombre o correo y selecciona una persona.');
@@ -75,7 +79,10 @@ test('directorio vacío o caído no permite inventar un destinatario', async ({ 
   await page.unroute('**/api/people?*'); await mockDirectory(page);
   await page.getByRole('button', { name: 'Reintentar' }).click();
   await page.getByRole('listbox').getByRole('option', { name: /Ana Torres/ }).click();
-  await expect(page.locator('.responsibles .field-hint').first()).toContainText('ana@example.com');
+  await expect(page.locator('.responsibles .field-hint').first()).not.toContainText('ana@example.com');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).first().click();
+  await expect(page.getByText('Guardado en este navegador', { exact: true })).toBeAttached();
+  expect(await page.evaluate(async () => { const { loadInspections } = await import('/src/model.ts'); return (await loadInspections()).find(item => item.ownerId === 'demo-admin')?.responsibles[0].email; })).toBe('ana@example.com');
   await expect(page.locator('.responsibles').getByRole('textbox', { name: 'Correo electrónico', exact: true })).toHaveCount(0);
 });
 
@@ -102,10 +109,10 @@ test('sede y zona dependientes conservan la ubicación compuesta al guardar y re
  await expect(zone).toBeDisabled();await site.click();expect(await page.getByRole('listbox').getByRole('option').allTextContents()).not.toContain('Puerto Morín');
  await selectLocation(page,'Sede','Fundo');await selectLocation(page,'Zona de inspección','Armonía II');
  const summary=page.getByRole('region',{name:'Área e instalación inspeccionada',exact:true});await expect(summary.locator('input,textarea')).toHaveCount(0);
- await expect(summary.locator('.inspection-area-prefix')).toHaveText('Fundo – Armonía II – Control de Gestión – Lavadero de Camiones');
+ await expect(summary.locator('.inspection-area-prefix')).toHaveText('Armonía II – Control de Gestión – Lavadero de Camiones');
  await selectLocation(page,'Sede','Exteriores');await expect(zone).toHaveText('Selecciona una zona');await zone.click();expect(await page.getByRole('listbox').getByRole('option').allTextContents()).toEqual(['Chao','Otros','Semillero']);await selectLocation(page,'Zona de inspección','Chao');
  await page.getByRole('button',{name:'Guardar',exact:true}).first().click();await expect(page.getByText('Guardado en este navegador',{exact:true})).toBeVisible();await page.reload();await expect(site).toHaveText('Exteriores');await expect(zone).toHaveText('Chao');
- await expect(summary.locator('.inspection-area-prefix')).toHaveText('Exteriores – Chao – Control de Gestión');
+ await expect(summary.locator('.inspection-area-prefix')).toHaveText('Chao – Control de Gestión');
 });
 
 test('menús de ubicación con teclado y Escape, sin desbordamiento y con opción seleccionada visible',async({page})=>{
@@ -115,7 +122,7 @@ test('menús de ubicación con teclado y Escape, sin desbordamiento y con opció
  await site.press('ArrowDown');await site.press('ArrowDown');await site.press('Escape');await expect(site).toHaveText('Fundo');await expect(page.getByRole('listbox')).toHaveCount(0);
  await site.click();await expect(page.getByRole('option',{name:'Fundo',exact:true})).toHaveAttribute('aria-selected','true');await page.screenshot({path:test.info().outputPath('ubicacion-escritorio.png'),fullPage:true});await site.press('Escape');
  await page.setViewportSize({width:390,height:844});await zone.scrollIntoViewIfNeeded();await zone.click();const menu=page.getByRole('listbox'),bounds=await menu.boundingBox();expect(bounds!.y).toBeGreaterThanOrEqual(0);expect(bounds!.y+bounds!.height).toBeLessThanOrEqual(845);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:test.info().outputPath('ubicacion-telefono.png'),fullPage:true});
- await page.getByRole('option',{name:'Tumi',exact:true}).click();await expect(zone).toHaveText('Tumi');await expect(page.locator('.inspection-area-prefix')).toHaveText('Fundo – Tumi');
+ await page.getByRole('option',{name:'Tumi',exact:true}).click();await expect(zone).toHaveText('Tumi');await expect(page.locator('.inspection-area-prefix')).toHaveText('Tumi');
  await site.click();await page.mouse.click(385,100);await expect(page.getByRole('listbox')).toHaveCount(0);
 });
 
@@ -124,6 +131,6 @@ test.describe('ubicación en pantalla táctil',()=>{
  test('permite elegir y desplazarse entre zonas con el dedo',async({page})=>{
   await page.goto('./');await page.getByRole('combobox',{name:'Sede',exact:true}).tap();await page.getByRole('option',{name:'Fundo',exact:true}).tap();await page.getByRole('combobox',{name:'Zona de inspección',exact:true}).tap();
   await page.getByRole('option',{name:'Tumi',exact:true}).tap();await expect(page.getByRole('combobox',{name:'Zona de inspección',exact:true})).toHaveText('Tumi');
-  await expect(page.locator('.inspection-area-prefix')).toHaveText('Fundo – Tumi');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:test.info().outputPath('ubicacion-tactil.png'),fullPage:true});
+  await expect(page.locator('.inspection-area-prefix')).toHaveText('Tumi');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:test.info().outputPath('ubicacion-tactil.png'),fullPage:true});
  });
 });

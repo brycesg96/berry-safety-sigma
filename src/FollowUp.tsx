@@ -90,7 +90,7 @@ export function FollowUp({ inspection, actor, onChange, onBack, readOnly = false
       </div></div>
       <CorrectionForm key={o.id} inspection={inspection} observationId={o.id} actor={actor} owner={reviewer} recipient={recipient && !readOnly} showCorrectionAuthor={showCorrectionAuthor} onChange={onChange}/>
     </section>)}
-    {preview && <PhotoViewer photo={preview} onClose={() => setPreview(null)}/>}
+    {preview && <PhotoViewer photo={preview} photos={inspection.observations.find(observation => observation.photos.some(item => item.id === preview.id))?.photos} onPhotoChange={setPreview} onClose={() => setPreview(null)}/>}
     {mailOpen && <Modal title="Envío por correo" onClose={() => !busy && setMailOpen(false)}><CloudReportSendForm inspection={inspection} actorId={actor.id} onBusyChange={setBusy} onChange={updated => { onChange(updated); setMailOpen(false); }}/></Modal>}
   </>;
 }
@@ -130,7 +130,7 @@ function CorrectionForm({ inspection, observationId, actor, owner, recipient, sh
     } catch (e) { if (advance) setAdvancePhase('error'); setError(e instanceof Error ? e.message : 'No se pudo guardar.'); } finally { actionPending.current = false; setBusy(false); }
   }
   return <div className="correction-form">
-    {editingPhoto&&createPortal(<PhotoViewer photo={editingPhoto} onClose={()=>setEditingPhoto(null)} onSave={!locked&&!busy?async photo=>{update('photos',value.photos.map(item=>item.id===photo.id?photo:item));setEditingPhoto(photo);}:undefined}/>,document.body)}
+    {editingPhoto&&createPortal(<PhotoViewer photo={editingPhoto} photos={value.photos} onPhotoChange={setEditingPhoto} onClose={()=>setEditingPhoto(null)} onSave={!locked&&!busy?async photo=>{update('photos',value.photos.map(item=>item.id===photo.id?photo:item));setEditingPhoto(photo);}:undefined}/>,document.body)}
     {saved && saved.decision !== 'draft' && <section className="correction-state-summary" aria-label="Estado del levantamiento">
       <span className="correction-section-label">Estado del levantamiento</span>
       <p className={`correction-state-badge correction-state-${saved.decision}`}>

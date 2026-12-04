@@ -127,7 +127,7 @@ for (const width of [1366, 390]) test(`tarjetas seleccionables combinan estados,
   await page.reload(); const menu = page.getByRole('button', { name: 'Abrir menú', exact: true }); if (await menu.isVisible()) await menu.click();
   await page.locator('.sidebar-nav').getByRole('button', { name: 'Mis inspecciones', exact: true }).click();
   const rows = page.locator('.inspection-list-row'), group = page.getByRole('group', { name: 'Filtrar inspecciones por estado', exact: true });
-  await expect(page.getByRole('list', { name: 'Qué puedes hacer en tus inspecciones', exact: true }).getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByRole('list', { name: 'Qué puedes hacer en tus inspecciones', exact: true }).getByRole('listitem')).toHaveCount(4);
   let activeTone = '';
   await expect(group.getByRole('button')).toHaveCount(5); await expect(rows).toHaveCount(5); await expect(inspectionFilterButton(page, 'all')).toHaveAttribute('aria-pressed', 'true');
   for (const [key, count] of [['draft', 1], ['pending', 1], ['review', 1], ['closed', 2]] as const) {

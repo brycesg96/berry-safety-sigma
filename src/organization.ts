@@ -11,6 +11,11 @@ export function organizationOptions(management: string, area: string, catalog: r
     positions: includeCurrent(catalog.find(entry => entry.management === management)?.positions?.[area] || [], jobTitle),
   };
 }
+export function inspectionAreaOptions(management: string, area: string, catalog: readonly OrganizationEntry[] = ORGANIZATION_CATALOG) {
+  const pairs = catalog.flatMap(entry => entry.areas.map(name => ({ management: entry.management, area: name })));
+  if (management && area && !pairs.some(pair => pair.management === management && pair.area === area)) pairs.push({ management, area });
+  return pairs.map(pair => ({ ...pair, value: JSON.stringify([pair.management, pair.area]), label: areaDisplayName(pair, catalog), description: areaNomenclature(pair, catalog) ? organizationLabel(pair.area) : undefined, group: organizationLabel(pair.management) }));
+}
 export const organizationCatalogReady = (catalog: readonly OrganizationEntry[] = ORGANIZATION_CATALOG) => catalog.length > 0 && catalog.every(entry => entry.areas.length > 0 && entry.areas.every(area => (entry.positions?.[area]?.length || 0) > 0));
 export function profileOrganizationErrors(management: string, area: string, jobTitle: string, required = false, catalog: readonly OrganizationEntry[] = ORGANIZATION_CATALOG) {
   if (required && !organizationCatalogReady(catalog)) return { organization: 'La lista de gerencias, áreas y puestos está pendiente de configuración. Contacta a un administrador para completar tu perfil.' };

@@ -8,7 +8,7 @@ import { selectLocation } from './location-fixture';
 import { selectValue } from './select-fixture';
 const run = promisify(execFile);
 const team = [
-  { id: 'head', name: 'Ana Torres', email: 'ana@example.invalid', area: 'Producción', jobTitle: 'Jefa de Producción' },
+  { id: 'head', name: 'Ana Torres', email: 'ana@example.invalid', management: 'GERENCIA DE PRODUCCION', area: 'Producción', jobTitle: 'Jefa de Producción' },
   { id: 'worker', name: 'José Rojas', email: 'jose@example.invalid', area: 'Producción', jobTitle: 'Supervisor de Mantenimiento' },
   { id: 'assistant', name: 'Marta Díaz', email: 'marta@example.invalid', area: 'Producción', jobTitle: 'Asistente de Producción' },
 ];
@@ -23,7 +23,7 @@ for (const width of [1366, 390]) test(`dos responsables obligatorios, orden cons
   await page.getByRole('textbox', { name: 'Objetivo de la inspección interna', exact: true }).fill('Verificar condiciones.'); await select(0);
   await page.getByRole('button', { name: 'Continuar', exact: true }).click(); await expect(page.locator('.form-card-heading h2')).toHaveText('INFORMACIÓN GENERAL');
   await rows.nth(1).getByRole('combobox').fill('Ana'); await expect(page.getByRole('option').filter({ hasText: team[0].email })).toHaveCount(0);
-  await select(1);await expect(rows.first().getByRole('textbox',{name:'Correo electrónico',exact:true})).toHaveCount(0);await expect(rows.first().locator('.field-hint')).toContainText('Producción · Jefa de Producción · ana@example.invalid'); await page.getByRole('button', { name: 'Añadir', exact: true }).click(); await select(2);
+  await select(1);await expect(rows.first().getByRole('textbox',{name:'Correo electrónico',exact:true})).toHaveCount(0);await expect(rows.first().locator('.field-hint')).toHaveText('Gerencia de Producción — Producción — Jefa de Producción'); await page.getByRole('button', { name: 'Añadir', exact: true }).click(); await select(2);
   await rows.nth(2).getByRole('button', { name: 'Eliminar responsable 3' }).click(); await expect(rows).toHaveCount(2);
   await page.getByRole('button', { name: 'Guardar', exact: true }).click(); await expect(page.getByText('Guardado en este navegador', { exact: true })).toBeAttached(); await page.reload();
   await expect(rows.nth(0).getByRole('combobox')).toHaveValue(team[0].name); await expect(rows.nth(1).getByRole('combobox')).toHaveValue(team[1].name);

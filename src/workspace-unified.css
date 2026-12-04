@@ -14,6 +14,10 @@
 .workspace-heading-steps{display:flex;flex-wrap:wrap;gap:9px 24px;margin:20px 0 0;padding:15px 0 0;list-style:none;border-top:1px solid #dce3d5}
 .workspace-heading-steps li{display:flex;align-items:center;gap:7px;color:#53664f;font-size:12px;line-height:1.6}
 .workspace-heading-steps svg{flex-shrink:0;color:#607442}
+.workspace-heading-copy>.workspace-heading-steps{border:0;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px}
+.workspace-heading-copy>.workspace-heading-steps li{align-items:flex-start;min-width:0}
+.workspace-heading-copy>.workspace-heading-steps svg{margin-top:3px}
+@media(max-width:380px){.workspace-heading-copy>.workspace-heading-steps{grid-template-columns:1fr;gap:7px}}
 :is(.app-shell,.cloud-account-page) .workspace-state-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 20px}
 .app-shell .workspace-state-tabs .workspace-state-tab{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:88px;padding:16px 14px;text-align:left;border:1px solid var(--workspace-hairline);border-radius:15px;background:#fff;color:var(--workspace-ink);box-shadow:0 3px 12px #183f3203;min-width:0}
 .workspace-state-icon{display:grid;place-items:center;width:32px;height:36px;border-radius:10px;background:#edf2e5;color:#607442}

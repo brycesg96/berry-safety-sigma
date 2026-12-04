@@ -42,5 +42,15 @@
 .photo-studio .photo-editor-footer>.button{min-height:42px;padding:10px 16px;border-radius:10px;font-size:12px}
 .photo-studio .error-message{margin:0;flex-shrink:0;font-size:11px}
 .photo-viewer-tip{font-size:11px;line-height:1.7;color:var(--safety-text-secondary,#53664f);margin:12px 0 0}
+.photo-viewer-stage.is-gallery{touch-action:pan-y pinch-zoom}
+.photo-gallery-dialog .photo-full{max-height:min(62dvh,calc(100dvh - 240px));user-select:none}
+.photo-gallery-controls{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:12px;width:min(100%,280px);margin:14px auto 0}
+.photo-gallery-controls>.icon-button{display:grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:48px;border:1px solid var(--safety-border,#dfe3d5);border-radius:12px;background:var(--safety-surface,#fff);color:var(--safety-action,#244b38)}
+.photo-gallery-controls>.icon-button:not([aria-disabled="true"]):hover{background:var(--safety-selected,#e7edda);border-color:var(--safety-action,#244b38)}
+.photo-gallery-controls>.icon-button[aria-disabled="true"]{opacity:.4;cursor:default}
+.photo-gallery-controls>span{text-align:center;font-size:13px;line-height:1.5;color:var(--safety-text-secondary,#53664f)}
+.photo-gallery-controls>.icon-button:focus-visible{outline:3px solid var(--berry-focus,#287452);outline-offset:3px}
 @media(max-width:700px){:root .modal.photo-editor-dialog{width:calc(100vw - 12px);height:calc(100dvh - 12px);max-height:none;padding:10px;border-radius:16px}.photo-editor-dialog .modal-header{margin-bottom:6px;min-height:32px}:root .photo-editor-dialog .modal-header h2{font-size:15px}.photo-editor-dialog .modal-header>.icon-button{width:32px;height:32px;min-height:32px}.photo-studio{gap:6px}.photo-editor-workspace{grid-template-columns:40px minmax(0,1fr);column-gap:6px}.photo-studio .photo-editor-toolbar>button{width:36px;height:38px;min-width:36px;min-height:38px;border-radius:9px}.photo-studio .photo-editor-settings{gap:5px 10px}.photo-color-options{gap:5px}.photo-color-options>button{width:22px;height:24px}.photo-studio .photo-editor-settings input[type=range]{width:90px}.photo-studio .photo-shape-actions>button{width:30px;height:30px;min-height:30px}.photo-studio .photo-editor-hint{font-size:10px;gap:3px 5px}.photo-editor-footer>span{display:none}.photo-studio .photo-editor-footer>.button{flex:1;min-height:42px;padding:9px 8px}.photo-text-entry{flex-wrap:wrap;gap:4px}.photo-text-entry input{flex-basis:100%;min-height:32px;font-size:16px}}
 @media(max-height:500px){:root .modal.photo-editor-dialog{height:calc(100dvh - 8px);padding:8px}.photo-studio{gap:4px}.photo-editor-dialog .modal-header{margin-bottom:4px;min-height:30px}:root .photo-editor-dialog .modal-header h2{font-size:14px}.photo-studio .photo-editor-hint{display:none}.photo-studio .photo-editor-footer{padding-top:5px}.photo-studio .photo-editor-footer>.button{min-height:34px;padding:6px 12px}.photo-studio .photo-editor-toolbar>button{height:34px;min-height:34px}}
+
+.modal .photo-caption{font-size:12px;line-height:1.6;color:var(--safety-text-secondary,#53664f);overflow-wrap:anywhere}

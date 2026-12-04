@@ -5,8 +5,8 @@ import ExcelJS from 'exceljs';
 import { organizationCatalog, mockOrganizationCatalog } from './organization-fixture';
 import { selectValue } from './select-fixture';
 import { selectLocation } from './location-fixture';
-import { organizationErrors, organizationOptions, organizationCatalogReady, profileOrganizationErrors } from '../src/organization';
-import { locationText, locationErrors } from '../src/inspection-location';
+import { inspectionAreaOptions, organizationErrors, organizationOptions, organizationCatalogReady, profileOrganizationErrors } from '../src/organization';
+import { locationDisplayText, locationText, locationErrors } from '../src/inspection-location';
 
 test('gerencias filtran áreas, conservan valores anteriores y la ubicación respeta el orden del formato', () => {
   expect(organizationOptions('Gerencia de prueba A', '', organizationCatalog).areas.map(item => item.value)).toEqual(['Área de prueba A1', 'Área de prueba A2']);
@@ -23,19 +23,31 @@ test('gerencias filtran áreas, conservan valores anteriores y la ubicación res
   expect(locationText({ site: 'Fundo', department: ' Producción ', zone: 'Armonía II', detail: ' Taller ' })).toBe('Fundo – Producción – Armonía II – Taller');
   expect(locationText({ site: 'Fundo', department: ' Producción ', zone: 'Armonía II', detail: ' Taller ', textOrder: 'site-zone-area' })).toBe('Fundo – Armonía II – Producción – Taller');
   expect(locationText({ site: 'Fundo', zone: 'Armonía II', detail: 'Taller anterior' })).toBe('Fundo – Armonía II – Taller anterior');
+  expect(locationDisplayText({ site: 'Fundo', zone: 'Armonía II', detail: 'Taller', department: 'SIGMA', textOrder: 'site-zone-area' })).toBe('Armonía II – SIGMA – Taller');
+  const repeated = inspectionAreaOptions('', '', [{ management: 'Gerencia A', areas: ['Logística'] }, { management: 'Gerencia B', areas: ['Logística'] }]);
+  expect(repeated.map(option=>option.value)).toEqual(['["Gerencia A","Logística"]', '["Gerencia B","Logística"]']);
+  expect(repeated[0].group).not.toBe(repeated[1].group);
+  expect(inspectionAreaOptions('Gerencia anterior', 'Área anterior', []).map(option=>option.area)).toEqual(['Área anterior']);
   expect(locationErrors({ site: 'Fundo', department: 'a'.repeat(250), zone: 'Armonía II', detail: 'x'.repeat(250) })).toHaveProperty('area');
 });
 
-for (const width of [1366, 390]) test(`gerencia y área dependientes, perfiles independientes y Excel con la ubicación completa (${width}px)`, async ({ page }) => {
+for (const width of [1366, 390]) test(`área con gerencia automática, perfiles independientes y Excel con la ubicación completa (${width}px)`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 }); await mockOrganizationCatalog(page); await page.route('**/api/people?*', route => route.fulfill({ json: { people: [] } })); await page.goto('./');
   await selectLocation(page, 'Sede', 'Fundo', false); await selectLocation(page, 'Zona de inspección', 'Armonía II', false);
-  const management = page.getByRole('combobox', { name: 'Gerencia', exact: true }), area = page.getByRole('combobox', { name: 'Área', exact: true });
-  await expect(area).toBeDisabled(); await selectValue(management, 'Gerencia de prueba A'); await selectValue(area, 'Área de prueba A2');
-  await selectValue(management, 'Gerencia de prueba B'); await expect(area).toHaveText('Selecciona un área');
-  await area.click(); await expect(page.getByRole('option', { name: organizationLabel('Área de prueba A1'), exact: true })).toHaveCount(0); await page.getByRole('option', { name: organizationLabel('Área de prueba B1'), exact: true }).click();
-  await expect(page.locator('.inspection-area-prefix')).toContainText(`Fundo – Armonía II – ${organizationLabel('Área de prueba B1')}`);
+  const area = page.getByRole('combobox', { name: 'Área', exact: true });
+  await expect(page.getByRole('combobox', { name: 'Gerencia', exact: true })).toHaveCount(0);
+  await expect(area).toBeEnabled(); await area.click(); await expect(area).toBeFocused();
+  await expect(page.getByRole('option', { name: `${organizationLabel('Área de prueba A1')} · ${organizationLabel('Gerencia de prueba A')}`, exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: `${organizationLabel('Área de prueba B1')} · ${organizationLabel('Gerencia de prueba B')}`, exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await selectValue(area, JSON.stringify(['Gerencia de prueba A', 'Área de prueba A2']));
+  await expect(page.getByText(`Gerencia: ${organizationLabel('Gerencia de prueba A')}`, {exact:true})).toBeVisible();
+  await selectValue(area, JSON.stringify(['Gerencia de prueba B', 'Área de prueba B1']));
+  await expect(page.getByText(`Gerencia: ${organizationLabel('Gerencia de prueba B')}`, {exact:true})).toBeVisible();
+  await expect(page.locator('.inspection-area-prefix')).toContainText(`Armonía II – ${organizationLabel('Área de prueba B1')}`);
+  await expect(page.locator('.inspection-area-prefix')).not.toContainText('Fundo');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click(); await expect(page.getByText('Guardado en este navegador', { exact: true })).toBeAttached(); await page.reload();
-  await expect(management).toHaveText(organizationLabel('Gerencia de prueba B')); await expect(area).toHaveText(organizationLabel('Área de prueba B1'));
+  await expect(page.getByText(`Gerencia: ${organizationLabel('Gerencia de prueba B')}`, {exact:true})).toBeVisible(); await expect(area).toHaveText(organizationLabel('Área de prueba B1'));
   await openWorkspaceProfile(page); const dialog = page.getByRole('dialog', { name: 'Mi perfil', exact: true });
   await selectValue(dialog.getByRole('combobox', { name: 'Gerencia', exact: true }), 'Gerencia de prueba A'); await selectValue(dialog.getByRole('combobox', { name: 'Área', exact: true }), 'Área de prueba A1');
   await selectValue(dialog.getByRole('combobox', { name: 'Puesto', exact: true }), 'Puesto de prueba A1');
@@ -55,5 +67,5 @@ for (const width of [1366, 390]) test(`gerencia y área dependientes, perfiles i
   expect(book.getWorksheet('V.01')!.getCell('A11').text).toBe('Fundo – Armonía II – Área de Prueba B1 – Lavadero de Camiones');
   expect(file.name).toContain('ÁREA DE PRUEBA B1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.locator('.organization-fields').screenshot({ path: test.info().outputPath(`gerencia-area-${width}.png`), animations: 'disabled' });
+  await page.locator('.form-body').screenshot({ path: test.info().outputPath(`gerencia-area-${width}.png`), animations: 'disabled' });
 });

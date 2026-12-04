@@ -18,6 +18,6 @@ export function EmergencyLatestPhotos({photos=[],active,onRefresh}:{photos?:Phot
  },[key,active,retry]);
  return <div className="er-latest-photos" aria-label="Fotos de la última inspección">
   {!key?<div className="er-latest-photo-empty"><Camera size={22} aria-hidden="true"/><p>Sin fotografías por el momento.</p></div>:!error&&(loading||loaded.current!==key)?<p className="er-loading" role="status"><LoaderCircle size={17} className="spin"/>Cargando fotografías…</p>:error?<div><p className="error-message" role="alert">{error}</p><button type="button" className="text-button" onClick={()=>{onRefresh();setRetry(value=>value+1);}}>Reintentar fotografías</button></div>:<div className="er-latest-photo-grid">{images.map(image=><button type="button" key={image.id} onClick={()=>setSelected(image)} aria-label={`Ver ${image.name.toLocaleLowerCase('es')} de la última inspección`}><img src={image.data} alt={image.name}/><span>{image.name}<Maximize2 size={14} aria-hidden="true"/></span></button>)}</div>}
-  {selected&&<PhotoViewer photo={selected} onClose={()=>setSelected(null)}/>}
+  {selected&&<PhotoViewer photo={selected} photos={images} onPhotoChange={setSelected} onClose={()=>setSelected(null)}/>}
  </div>;
 }

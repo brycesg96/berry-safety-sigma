@@ -18,7 +18,7 @@ async function fillGeneral(page: Page) {
   await page.getByLabel(/Nombre completo/).first().fill('Ana Torres');
   await page.getByRole('listbox').getByRole('option', { name: /Ana Torres/ }).click();
   await selectSecondResponsible(page, 'jose@example.com', 'José');
-  return selectedInspectionLocation(page);
+  return `Fundo – ${await selectedInspectionLocation(page)}`;
 }
 
 test('recorrido completo con evidencia, persistencia y un Excel válido', async ({ page }) => {
@@ -59,6 +59,12 @@ test('recorrido completo con evidencia, persistencia y un Excel válido', async 
   await page.getByRole('button', { name: 'Continuar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'REVISIÓN FINAL' })).toBeVisible();
   await expect(page.getByText('Ana Torres', { exact: true })).toBeVisible();
+  const actions = page.locator('.final-inspection-actions');
+  await expect(actions.getByText('Copia del borrador', { exact: true })).toBeVisible();
+  await expect(actions.getByRole('button', { name: 'Descargar Excel', exact: true })).toHaveText('');
+  await expect(actions.getByRole('button', { name: 'Enviar inspección', exact: true })).toHaveClass(/button-primary/);
+  await expect(page.getByRole('button', { name: 'Enviar inspección', exact: true })).toHaveCount(1);
+  await expect(page.locator('.wizard-actions').getByRole('button', { name: 'Enviar inspección', exact: true })).toHaveCount(0);
   const requestUrls: string[] = [];
   page.on('request', request => { if (request.method() === 'POST') requestUrls.push(request.url()); });
   await page.getByRole('button',{name:'Guardar',exact:true}).first().click();await page.getByRole('button', { name: 'Enviar inspección', exact: true }).click();
@@ -135,7 +141,7 @@ test('móvil: menú, borradores, búsqueda y eliminación', async ({ page }) => 
   await page.getByLabel('Buscar inspecciones').fill(inspectedArea);
   await expect(page.locator('.inspection-list-row')).toHaveCount(1);
   await page.getByRole('button', { name: 'Continuar', exact: true }).click();
-  await expect(page.getByLabel('Área e instalación inspeccionada')).toContainText(inspectedArea);
+  await expect(page.getByLabel('Área e instalación inspeccionada')).toContainText(inspectedArea.replace(/^Fundo – /, ''));
   await saveAndOpenList(page);
   await page.getByRole('button', { name: `Eliminar inspección ${inspectedArea}`, exact: true }).click();
   await page.getByRole('button', { name: 'Conservar inspección' }).click();

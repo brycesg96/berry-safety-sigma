@@ -49,10 +49,9 @@ for (const [width, height] of [[1366, 600], [1024, 768], [768, 1024], [390, 640]
   await page.locator('.sidebar').screenshot({ path: test.info().outputPath(`perfil-sigma-${width}.png`) });
   if (width < 900) await page.getByRole('button', { name: 'Cerrar menú', exact: true }).click();
   await selectLocation(page, 'Sede', 'Fundo', false); await selectLocation(page, 'Zona de inspección', 'Armonía II', false);
-  await selectValue(page.getByRole('combobox', { name: 'Gerencia', exact: true }), management);
-  await selectValue(page.getByRole('combobox', { name: 'Área', exact: true }), area);
+  await selectValue(page.getByRole('combobox', { name: 'Área', exact: true }), JSON.stringify([management, area]));
   await expect(page.getByRole('combobox', { name: 'Área', exact: true })).toHaveText('SIGMA');
-  await expect(page.locator('.inspection-area-prefix')).toContainText('Fundo – Armonía II – SIGMA');
+  await expect(page.locator('.inspection-area-prefix')).toContainText('Armonía II – SIGMA');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByText('Guardado en este navegador', { exact: true })).toBeAttached();
   const encoded = await page.evaluate(async () => {

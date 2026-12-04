@@ -2,9 +2,15 @@ import { openWorkspaceProfile } from './workspace-profile-fixture';
 import { selectValue } from './select-fixture';
 import { saveAndOpenList } from './save-fixture';
 import { test, expect } from './test-fixture';
+import type { Page } from './test-fixture';
 import { mockOrganizationCatalog } from './organization-fixture';
 
 const adminEmail = 'bryx.96@gmail.com', inspectorEmail = 'bcespedes@hortifrut.com';
+async function storedSelectedEmail(page: Page) {
+  await page.getByRole('button', { name: 'Guardar', exact: true }).first().click();
+  await expect(page.getByText('Guardado en este navegador', { exact: true })).toBeAttached();
+  return page.evaluate(async () => { const { loadInspections } = await import('/src/model.ts'); return (await loadInspections()).find(item => item.ownerId === 'demo-admin')?.responsibles[0].email; });
+}
 test.beforeEach(async ({ page }) => {
   await mockOrganizationCatalog(page);
   // Isolate demo-account behavior from the optional remote directory connector.
@@ -18,7 +24,8 @@ test('dos cuentas Bryan en el directorio y correo automático al seleccionar', a
   await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(2);
   await expect(page.getByRole('listbox').getByRole('option', { name: new RegExp(adminEmail.replace('.', '\\.')) })).toBeVisible();
   await page.getByRole('listbox').getByRole('option', { name: new RegExp(inspectorEmail.replace('.', '\\.')) }).click();
-  await expect(page.locator('.responsibles .field-hint').first()).toContainText(inspectorEmail);
+  expect(await storedSelectedEmail(page)).toBe(inspectorEmail);
+  await expect(page.locator('.responsibles .field-hint').first()).not.toContainText('@');
   await expect(page.locator('.responsibles').getByRole('textbox',{name:'Correo electrónico',exact:true})).toHaveCount(0);
 });
 
@@ -103,7 +110,7 @@ test('área y cargo del perfil reemplazan la leyenda del directorio y se conserv
   await expect(page.getByRole('button', { name: 'Continuar', exact: true })).toBeEnabled();
   await page.getByRole('combobox', { name: /Nombre completo/ }).first().fill('Bryan');
   await page.getByRole('listbox').getByRole('option', { name: /bryx.96@gmail.com/ }).click();
-  await expect(page.locator('.responsibles .field-hint').first()).toHaveText(adminEmail);
+  await expect(page.locator('.responsibles .field-hint').first()).not.toContainText('@');
   await openWorkspaceProfile(page);
   const profile = page.getByRole('dialog', { name: 'Mi perfil' });
   await selectValue(profile.getByRole('combobox', { name: 'Gerencia', exact: true }), 'Gerencia de prueba A');
@@ -123,7 +130,8 @@ test('área y cargo del perfil reemplazan la leyenda del directorio y se conserv
   await expect(picker).toContainText('Área de Prueba A1');
   await expect(page.locator('.primary-inspector-field')).toContainText('Segundo Puesto de Prueba A1');
   await expect(picker.locator('.field-hint')).toContainText('Segundo Puesto de Prueba A1');
-  await expect(page.locator('.responsibles .field-hint').first()).toContainText(adminEmail);
+  expect(await storedSelectedEmail(page)).toBe(adminEmail);
+  await expect(page.locator('.responsibles .field-hint').first()).not.toContainText('@');
   await expect(page.locator('.responsibles').getByRole('textbox',{name:'Correo electrónico',exact:true})).toHaveCount(0);
   await page.getByRole('combobox', { name: /Nombre completo/ }).first().fill('Otra persona');
   await expect(picker).not.toContainText('Área de Prueba A1');

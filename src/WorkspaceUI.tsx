@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { BarChart3, Building2, Check, ChevronRight, FireExtinguisher, UserRound, UsersRound } from 'lucide-react';
 
-export function WorkspacePageHeader({title,description,eyebrow,icon,steps,stepsLabel,actions,children}:{title:string;description:string;eyebrow:string;icon:ReactNode;steps?:string[];stepsLabel?:string;actions?:ReactNode;children?:ReactNode}){
- return <header className="page-heading workspace-page-heading"><div className="workspace-heading-main"><span className="workspace-heading-icon" aria-hidden="true">{icon}</span><div className="workspace-heading-copy"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p>{children}</div>{actions&&<div className="workspace-heading-actions">{actions}</div>}</div>{steps&&<ul className="workspace-heading-steps" aria-label={stepsLabel}>{steps.map(step=><li key={step}><Check size={14} aria-hidden="true"/>{step}</li>)}</ul>}</header>;
+export function WorkspacePageHeader({title,description,eyebrow,icon,steps,stepsLabel,stepsInDescription=false,actions,children}:{title:string;description?:string;eyebrow:string;icon:ReactNode;steps?:string[];stepsLabel?:string;stepsInDescription?:boolean;actions?:ReactNode;children?:ReactNode}){
+ const checklist=steps&&<ul className="workspace-heading-steps" aria-label={stepsLabel}>{steps.map(step=><li key={step}><Check size={14} aria-hidden="true"/>{step}</li>)}</ul>;
+ return <header className="page-heading workspace-page-heading"><div className="workspace-heading-main"><span className="workspace-heading-icon" aria-hidden="true">{icon}</span><div className="workspace-heading-copy"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1>{stepsInDescription?checklist:description&&<p>{description}</p>}{children}</div>{actions&&<div className="workspace-heading-actions">{actions}</div>}</div>{!stepsInDescription&&checklist}</header>;
 }
 
 type StateOption<T extends string>={value:T;label:string;icon:ReactNode;count:number};

@@ -8,6 +8,8 @@ export const locationText = (value: InspectionLocation) => {
   // Unversioned locations retain the order of their historical reports.
   return [value.site, ...(value.source === 'catalog' || value.textOrder === 'site-zone-area' ? [value.zone, area] : [area, value.zone]), value.detail.trim()].filter(Boolean).join(' – ');
 };
+// Display from the inspection zone; keep the full location in storage and reports.
+export const locationDisplayText = (value: InspectionLocation) => locationText({ ...value, site: '', textOrder: 'site-zone-area' });
 export function locationErrors(value: InspectionLocation, historical = false): Record<string, string> {
   const errors: Record<string, string> = !historical && ('management' in value || 'department' in value) ? organizationErrors(value.management || '', value.department || '') : {};
   if (value.source === 'catalog') {

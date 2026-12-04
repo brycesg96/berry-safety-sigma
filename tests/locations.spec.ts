@@ -61,13 +61,12 @@ for (const width of [1366, 768, 390]) test(`Fundo permite elegir una instalació
   await page.setViewportSize({ width, height: 850 }); await page.goto('./');
   await selectValue(page.getByRole('combobox', { name: 'Sede', exact: true }), site.id);
   await selectValue(page.getByRole('combobox', { name: 'Zona de inspección', exact: true }), zone.id);
-  await selectValue(page.getByRole('combobox', { name: 'Gerencia', exact: true }), 'GERENCIA DE RECURSOS HUMANOS');
-  await selectValue(page.getByRole('combobox', { name: 'Área', exact: true }), 'SEGURIDAD INDUSTRIAL Y GESTION MEDIO AMBIENTAL');
+  await selectValue(page.getByRole('combobox', { name: 'Área', exact: true }), JSON.stringify(['GERENCIA DE RECURSOS HUMANOS', 'SEGURIDAD INDUSTRIAL Y GESTION MEDIO AMBIENTAL']));
   await expect(page.getByRole('combobox', { name: 'Instalación', exact: true })).toBeEnabled();
   const point = fundo.zones.find(z => z.id === zone.id)!.installations[0];
   await selectValue(page.getByRole('combobox', { name: 'Instalación', exact: true }), point.id);
   const summary = page.getByRole('region', { name: 'Área e instalación inspeccionada', exact: true });
-  await expect(summary.locator('input,textarea')).toHaveCount(0); await expect(summary.locator('.inspection-area-prefix')).toHaveText('Fundo – Armonía I – SIGMA – ' + point.name);
+  await expect(summary.locator('input,textarea')).toHaveCount(0); await expect(summary.locator('.inspection-area-prefix')).toHaveText('Armonía I – SIGMA – ' + point.name);
   const encoded = await page.evaluate(async () => {
     const { buildExcel } = await import('/src/export.ts'); const { newInspection } = await import('/src/model.ts'); const { PREVIEW_LOCATION_NODES: INITIAL_LOCATION_NODES } = await import('/src/location-catalog.ts');
     const site = INITIAL_LOCATION_NODES.find(node => node.name === 'Fundo')!, zone = INITIAL_LOCATION_NODES.find(node => node.parent_id === site.id && node.name === 'Armonía I')!;
@@ -100,7 +99,7 @@ test('una lista cargada habilita instalación por zona y cambiar sede o zona eli
   await page.locator('.sidebar-nav').getByRole('button', { name: 'Nueva inspección', exact: true }).click();
   await selectValue(page.getByRole('combobox', { name: 'Sede', exact: true }), site.id); await selectValue(page.getByRole('combobox', { name: 'Zona de inspección', exact: true }), zone.id);
   await selectValue(page.getByRole('combobox', { name: 'Instalación', exact: true }), installation);
-  await expect(page.locator('.inspection-location-summary')).toContainText('Fundo – Armonía I – Taller de Prueba');
+  await expect(page.locator('.inspection-location-summary')).toContainText('Armonía I – Taller de Prueba');
   const otherZone = INITIAL_LOCATION_NODES.find(node => node.parent_id === site.id && node.id !== zone.id)!; await selectValue(page.getByRole('combobox', { name: 'Zona de inspección', exact: true }), otherZone.id);
   await expect(page.getByRole('combobox', { name: 'Instalación', exact: true })).toHaveAttribute('data-value', ''); await expect(page.locator('.inspection-location-summary')).not.toContainText('Taller de Prueba');
 });
@@ -174,7 +173,7 @@ for (const width of [1366, 768, 390]) test(`el catálogo de Fundo respeta Ubicac
   const point = ilusion.installations.find(n => n.name === 'Tratamiento de Agua (Ilusión II)')!;
   await selectValue(page.getByRole('combobox', { name: 'Instalación', exact: true }), point.id);
   await expect(page.getByRole('combobox', { name: 'Zona de inspección', exact: true })).toHaveText('Ilusión I');
-  await expect(page.locator('.inspection-location-summary')).toContainText('Fundo – Ilusión I – Tratamiento de Agua (Ilusión II)');
+  await expect(page.locator('.inspection-location-summary')).toContainText('Ilusión I – Tratamiento de Agua (Ilusión II)');
   await page.getByRole('combobox', { name: 'Instalación', exact: true }).click();
   await expect(page.getByRole('option', { name: 'Reservorio 100 000 m³', exact: true })).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -191,7 +190,7 @@ for (const width of [1366, 768, 390]) test(`el catálogo de Fundo respeta Ubicac
   const fundoChao = fundo.zones.find(z => z.name === 'Chao')!;
   await selectValue(page.getByRole('combobox', { name: 'Zona de inspección', exact: true }), fundoChao.id);
   await selectValue(page.getByRole('combobox', { name: 'Instalación', exact: true }), fundoChao.installations.find(n => n.name === 'Semillero')!.id);
-  await expect(page.locator('.inspection-location-summary')).toContainText('Fundo – Chao – Semillero');
+  await expect(page.locator('.inspection-location-summary')).toContainText('Chao – Semillero');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
