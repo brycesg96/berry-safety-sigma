@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ButtonHTMLAttributes, PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Circle, Crop, Hand, Highlighter, LoaderCircle, Maximize, Minus, MousePointer2, Palette, Pencil, PenLine, Plus, Redo2, RotateCcw, RotateCw, SlidersHorizontal, Square, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowUpRight, Check, Circle, Crop, Hand, Highlighter, LoaderCircle, Maximize, Minus, MousePointer2, Palette, PenLine, Plus, Redo2, RotateCcw, RotateCw, SlidersHorizontal, Square, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { Modal } from './components';
+import { PhotoGallery } from './PhotoGallery';
 import type { Evidence } from './model';
 import { arrowHead, arrowShaftEnd, cropFromPoints, fullPhotoEdit, normalizedPhotoEdit, rotatedCrop, rotationMatrix, renderEditedPhoto, updatePhotoShape } from './photo-editing';
 import type { PhotoCrop, PhotoEdit, PhotoShape, Point } from './photo-editing';
@@ -14,33 +15,9 @@ const colors=[{value:'#ef4444',name:'Rojo'},{value:'#f59e0b',name:'Ámbar'},{val
 
 export function PhotoViewer({photo,photos,onPhotoChange,onClose,onSave}:{photo:Evidence;photos?:Evidence[];onPhotoChange?:(photo:Evidence)=>void;onClose:()=>void;onSave?:(photo:Evidence)=>Promise<void>}){
  const[editing,setEditing]=useState(false),[saving,setSaving]=useState(false);
- const stage=useRef<HTMLDivElement>(null),touches=useRef(new Set<number>()),swipe=useRef<{id:number;x:number;y:number}|null>(null);
- const album=photos?.length&&photos.some(item=>item.id===photo.id)?photos:[photo],index=album.findIndex(item=>item.id===photo.id),browsing=album.length>1&&!!onPhotoChange;
- const move=(direction:number)=>{const next=album[index+direction];if(!editing&&!saving&&next)onPhotoChange?.(next);};
- useEffect(()=>{
-  touches.current.clear();swipe.current=null;
-  if(!browsing||editing||saving)return;
-  const keydown=(event:KeyboardEvent)=>{
-   if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
-   const dialogs=document.querySelectorAll('[role="dialog"][aria-modal="true"]');
-   if(dialogs[dialogs.length-1]!==stage.current?.closest('[role="dialog"]')||(event.target as HTMLElement)?.closest('input,textarea,[contenteditable="true"]'))return;
-   if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();const next=album[index+(event.key==='ArrowLeft'?-1:1)];if(next)onPhotoChange?.(next);}
-  };
-  document.addEventListener('keydown',keydown);return()=>document.removeEventListener('keydown',keydown);
- },[browsing,editing,saving,index,photo.id,photos,onPhotoChange]);
- const touchStart=(event:ReactPointerEvent<HTMLDivElement>)=>{
-  if(!browsing||event.pointerType!=='touch')return;
-  touches.current.add(event.pointerId);
-  swipe.current=touches.current.size===1&&!(event.target as HTMLElement).closest('button')?{id:event.pointerId,x:event.clientX,y:event.clientY}:null;
- };
- const touchEnd=(event:ReactPointerEvent<HTMLDivElement>)=>{
-  const start=swipe.current,single=touches.current.size===1;touches.current.delete(event.pointerId);swipe.current=null;
-  if(!start||start.id!==event.pointerId||!single||event.type==='pointercancel'||(window.visualViewport?.scale||1)>1.05)return;
-  const dx=event.clientX-start.x,dy=event.clientY-start.y;
-  if(Math.abs(dx)>=48&&Math.abs(dx)>Math.abs(dy)*1.3)move(dx<0?1:-1);
- };
+ const browsing=!!onPhotoChange&&!!photos&&photos.length>1&&photos.some(item=>item.id===photo.id);
  return <Modal title={editing?'Editar evidencia fotográfica':'Evidencia fotográfica'} className={editing&&onSave?'photo-editor-dialog':browsing?'photo-gallery-dialog':''} wide onClose={()=>{if(!saving)onClose();}}>
-  {editing&&onSave?<PhotoEditor photo={photo} saving={saving} onCancel={()=>setEditing(false)} onSave={async updated=>{setSaving(true);try{await onSave(updated);setEditing(false);}finally{setSaving(false);}}}/>:<><div ref={stage} className={`photo-viewer-stage${browsing?' is-gallery':''}`} onPointerDown={touchStart} onPointerUp={touchEnd} onPointerCancel={touchEnd}><img className="photo-full" src={photo.data} alt={photo.name} draggable={false}/>{onSave&&<button type="button" className="icon-button photo-viewer-edit" aria-label="Editar imagen" title="Editar imagen" onClick={()=>setEditing(true)}><Pencil size={18}/></button>}</div>{browsing&&<div className="photo-gallery-controls" role="group" aria-label="Navegación de fotos"><button type="button" className="icon-button" aria-label="Foto anterior" title="Foto anterior (←)" aria-disabled={index===0} onClick={()=>move(-1)}><ChevronLeft size={22} aria-hidden="true"/></button><span role="status" aria-live="polite" aria-atomic="true">Foto {index+1} de {album.length}</span><button type="button" className="icon-button" aria-label="Foto siguiente" title="Foto siguiente (→)" aria-disabled={index===album.length-1} onClick={()=>move(1)}><ChevronRight size={22} aria-hidden="true"/></button></div>}<p className="photo-caption">{photo.name}</p>{onSave&&<p className="photo-viewer-tip">Usa el lápiz sobre la foto para marcar o ajustar la evidencia.</p>}</>}
+  {editing&&onSave?<PhotoEditor photo={photo} saving={saving} onCancel={()=>setEditing(false)} onSave={async updated=>{setSaving(true);try{await onSave(updated);setEditing(false);}finally{setSaving(false);}}}/>:<PhotoGallery photo={photo} photos={photos} onPhotoChange={onPhotoChange} onEdit={onSave?()=>setEditing(true):undefined}/>}
  </Modal>;
 }
 function PhotoEditor({photo,saving,onCancel,onSave}:{photo:Evidence;saving:boolean;onCancel:()=>void;onSave:(photo:Evidence)=>Promise<void>}){
