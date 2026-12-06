@@ -3,7 +3,7 @@ import { Info, LoaderCircle, Send } from 'lucide-react';
 import { mailEndpoint } from './mail-api';
 import type { Inspection } from './model';
 import { inspectionCopies } from './accounts';
-import { buildExcel } from './export';
+import { buildExcel } from './report-export';
 import { saveEmailReceipt } from './follow-up';
 import { rememberInspectionTexts } from './inspection-texts';
 import { inspectionPeople } from './registration';

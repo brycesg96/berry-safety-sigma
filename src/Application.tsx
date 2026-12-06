@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { LoadingState } from './LoadingState';
-import { AccessTransition, AccessLoadingState } from './AccessTransition';
+import { AccessErrorBoundary, AccessTransition, AccessLoadingState } from './AccessTransition';
 const App=lazy(()=>import('./App'));
 import { CloudAccess } from './CloudAccess';
 import { useExitConfirmation } from './useExitConfirmation';
@@ -50,6 +50,6 @@ export default function Application() {
   const exit = { ...guard, leave, leaving, error: exitError, request: () => { setExitError(''); guard.request(); } };
   if (guestView) return <Suspense fallback={<LoadingState label="Preparando Yo Seguro…" layout="hub" fullPage/>}><YoSeguroGuest onBack={leaveGuest}/></Suspense>;
   return accountView
-    ? <AccessTransition><Suspense fallback={<AccessLoadingState/>}><CloudAccess onGuestAccess={showGuest} exit={exit} onSessionChange={setAuthenticated} onReturn={allowLegacy ? () => navigate(false) : undefined} initialSection={accountSection}/></Suspense></AccessTransition>
+    ? <AccessTransition><AccessErrorBoundary><Suspense fallback={<AccessLoadingState/>}><CloudAccess onGuestAccess={showGuest} exit={exit} onSessionChange={setAuthenticated} onReturn={allowLegacy ? () => navigate(false) : undefined} initialSection={accountSection}/></Suspense></AccessErrorBoundary></AccessTransition>
     : <Suspense fallback={<LoadingState label="Preparando Berry…" fullPage/>}><App exit={exit} onCloudAccess={section => navigate(true, section)}/></Suspense>;
 }

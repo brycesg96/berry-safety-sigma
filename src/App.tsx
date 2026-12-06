@@ -31,7 +31,7 @@ import { ObservationSummary } from './ObservationSummary';
 import type { Evidence, Inspection, Observation } from './model';
 import { emailValid, formatDate, initials, hasInspectionContent, loadInspections, newInspection, newObservation, setObservationClosingDate, persistInspection, preparePhoto, removeInspection, stepNames, validateStep } from './model';
 import { ReportSendForm } from './ReportSendForm';
-import { exportExcel } from './export';
+import { exportExcel } from './report-export';
 import { inspectionTextsFor, rememberInspectionTexts } from './inspection-texts';
 import { GeneralSection } from './GeneralSection';
 import { EMPLOYER } from './employer';

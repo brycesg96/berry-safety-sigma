@@ -3,7 +3,7 @@ import type { DemoAccount } from './accounts';
 import type { CloudInspectionRow } from './cloud-store';
 import { cloudRpc, encodeCloudImagesForActor, hydrateCloudInspection } from './cloud-store';
 import { supabaseClient } from './supabase';
-import { buildExcel } from './export';
+import { buildExcel } from './report-export';
 import { mailEndpoint } from './mail-api';
 
 export type PreparedAdminEdit = { inspectionId: string; operationId: string; contentBase64?: string };

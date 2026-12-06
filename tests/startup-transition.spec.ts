@@ -42,3 +42,11 @@ test('cerrar sesión durante la transición impide que una respuesta tardía vue
   await page.locator('.access-transition-overlay').getByRole('button',{name:'Cerrar sesión en este dispositivo',exact:true}).click();await expect(page.getByRole('heading',{name:'Inicia sesión',exact:true})).toBeVisible();profile.release();await expect(page.getByRole('heading',{name:'Mis inspecciones',exact:true})).toHaveCount(0);
  }finally{profile.release();}
 });
+
+test('un módulo que no se descarga ofrece un reintento y recupera la sesión sin pedir otra contraseña',async({page,context})=>{
+ await mockSafety(context);let fail=true,tokens=0;page.on('request',request=>{if(new URL(request.url()).pathname==='/auth/v1/token')tokens++;});
+ await page.route('**/src/CloudWorkspace.tsx*',route=>fail?route.abort('failed'):route.continue());
+ await page.goto('./?acceso=cuenta');await page.getByLabel(/^Correo electrónico/).fill('seguridad@example.invalid');await page.getByLabel(/^Contraseña/).fill('Fictitious!47');await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'No pudimos abrir esta pantalla',exact:true})).toBeVisible();await expect(page.locator('.access-transition-overlay')).toBeHidden();fail=false;
+ await page.getByRole('button',{name:'Volver a cargar',exact:true}).click();await expect(page.getByRole('heading',{name:'Yo Seguro',exact:true})).toBeVisible();expect(tokens).toBe(1);
+});

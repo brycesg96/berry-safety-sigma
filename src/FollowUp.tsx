@@ -23,7 +23,7 @@ import { formatDate, preparePhoto } from './model';
 import type { DemoAccount } from './accounts';
 import type { Correction } from './follow-up';
 import { blankCorrection, inspectionClosed, isRecipient, reviewCorrection, saveCorrection, workflowLabel } from './follow-up';
-const exportExcel:typeof import('./export').exportExcel=(...args)=>import('./export').then(module=>module.exportExcel(...args));
+import { exportExcel } from './report-export';
 const exportPdf:typeof import('./pdf').exportPdf=(...args)=>import('./pdf').then(module=>module.exportPdf(...args));
 import { confirmedInspectionCode } from './inspection-code';
 import { CloudReportSendForm } from './CloudReportSendForm';

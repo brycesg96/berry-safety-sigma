@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Component, createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { LoadingState } from './LoadingState';
 import './access-transition.css';
@@ -6,6 +6,11 @@ import './access-transition.css';
 type Cancel=()=>void|Promise<void>;
 type Phase={cancel?:Cancel;access:boolean};
 const TransitionContext=createContext<((id:string,cancel:RefObject<Phase>|null)=>void)|null>(null);
+export class AccessErrorBoundary extends Component<{children:ReactNode},{failed:boolean}>{
+ state={failed:false};
+ static getDerivedStateFromError(){return {failed:true};}
+ render(){return this.state.failed?<main className="access-load-error"><h1>No pudimos abrir esta pantalla</h1><p>Revisa tu conexión a internet y vuelve a cargar la pantalla.</p><button type="button" className="button button-primary" onClick={()=>location.reload()}>Volver a cargar</button></main>:this.props.children;}
+}
 export function AccessTransition({children}:{children:ReactNode}){
  const [pending,setPending]=useState<Map<string,RefObject<Phase>>>(()=>new Map());
  const [leaving,setLeaving]=useState(false),[error,setError]=useState('');

@@ -2,7 +2,7 @@ import { useContext, useRef, useState } from 'react';
 import { Send } from 'lucide-react';
 import { AccountDirectory } from './AccountDirectory';
 import { inspectionCopies } from './accounts';
-import { buildExcel } from './export';
+import { buildExcel } from './report-export';
 import { hydrateCloudInspection, persistCloudInspection } from './cloud-store';
 import type { CloudInspectionRow } from './cloud-store';
 import { supabaseClient } from './supabase';

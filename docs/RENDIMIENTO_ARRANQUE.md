@@ -6,7 +6,8 @@ mostrar el acceso y mantiene una sola transición mientras se prepara la cuenta.
 - `AccessTransition` conserva el mismo componente de carga entre la consulta del
   perfil, la preparación del espacio y la consulta inicial de inspecciones. El
   contenido pendiente queda fuera de la navegación de teclado. Se conserva la
-  posibilidad de cerrar sesión durante la espera.
+  posibilidad de cerrar sesión durante la espera. Si una descarga de código falla,
+  ofrece volver a cargar y recuperar la sesión en lugar de dejar la pantalla en blanco.
 - La consulta pública de configuración empieza en paralelo con la verificación
   del perfil. El directorio y las inspecciones empiezan juntos después de validar
   la cuenta. La promesa inicial de inspecciones se reutiliza al montar el espacio.

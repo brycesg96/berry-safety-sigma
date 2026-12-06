@@ -1,7 +1,7 @@
 import type { Inspection } from './model';
 import type { CloudInspectionRow } from './cloud-store';
 import { hydrateCloudInspection } from './cloud-store';
-import { buildExcel } from './export';
+import { buildExcel } from './report-export';
 import { inspectionClosed } from './follow-up';
 import { supabaseClient } from './supabase';
 import { mailEndpoint } from './mail-api';

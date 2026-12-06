@@ -23,7 +23,7 @@ import { finishAdminEdit, adminEditPeople } from './admin-edit';
 import { dashboardSnapshot } from './dashboard';
 import { FollowUp } from './FollowUp';
 import { DashboardTableScroll } from './DashboardTableScroll';
-const exportExcel:typeof import('./export').exportExcel=(...args)=>import('./export').then(module=>module.exportExcel(...args));
+import { exportExcel } from './report-export';
 const exportPdf:typeof import('./pdf').exportPdf=(...args)=>import('./pdf').then(module=>module.exportPdf(...args));
 import { buildConsolidated, dashboardMetrics, dashboardState, dashboardStateLabel, emptyDashboardFilters, filterDashboard, loadDashboard, loadDashboardInspection, saveDashboardFile, dashboardText, dashboardAreas, dashboardManagements, dashboardPeopleOptions } from './dashboard';
 import type { DashboardCache, DashboardFilters, DashboardRow } from './dashboard';
