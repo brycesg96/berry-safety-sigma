@@ -8,7 +8,7 @@ for(const width of [1440,768,390])test(`prefijos del inventario sin teclado auto
  const state=await mockEmergency(context,false,true);state.equipment=['HPF-100','HPE-021-1','T9J-834','F8Z-732','CM-B663','PRUEBA'].map((code,index)=>equipment({code,id:`ed000000-0000-4000-8000-${String(index+1).padStart(12,'0')}`}));
  await page.setViewportSize({width,height:1000});await openPublicReview(page);
  const prefix=page.getByRole('combobox',{name:/^Prefijo(?: o placa)? del equipo$/}),number=page.getByRole('textbox',{name:'Número del equipo',exact:true});
- await expect(number).toBeDisabled();await prefix.click();await expect(prefix).toBeFocused();const search=page.getByRole('searchbox',{name:'Buscar opciones',exact:true});await expect(search).not.toBeFocused();await expect(number).not.toBeFocused();
+ await expect(number).toBeEnabled();await expect(prefix).toHaveAttribute('data-value','HPF');await prefix.click();await expect(prefix).toBeFocused();const search=page.getByRole('searchbox',{name:'Buscar opciones',exact:true});await expect(search).not.toBeFocused();await expect(number).not.toBeFocused();
  await expect(page.getByRole('option')).toHaveCount(5);await expect(page.getByRole('option',{name:'PRUEBA',exact:true})).toHaveCount(0);
  await search.click();await expect(search).toBeFocused();await search.fill('hpf');await page.getByRole('listbox').locator('[role=option][data-value=HPF]').click();await expect(prefix).toBeFocused();await expect(number).not.toBeFocused();
  expect(state.requests.filter(r=>r.path.endsWith('berry_emergency_lookup'))).toHaveLength(0);

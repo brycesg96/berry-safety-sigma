@@ -10,11 +10,11 @@ El acceso está dentro de **Yo Seguro**, tanto en el recorrido sin cuenta como e
 
 Antes de inspeccionar un equipo por primera vez, una cuenta de **Administración** debe abrir Yo Seguro → ¡Yo Reviso! → **Registrar equipo**. Registrar su código exacto, área y ubicación; completar serie, marca, tipo/agente, capacidad, fabricación, vencimiento y pruebas hidrostáticas según su ficha real. Las áreas proceden de Administración → Gestión de Áreas y determinan la gerencia del equipo.
 
-No se importan equipos desde la captura de Power Apps ni se crean registros ficticios. El código identifica un equipo y no cambia al editar la ficha. Administración puede actualizar sus datos o retirarlo del catálogo; las inspecciones anteriores conservan la información que tenían al registrarse. Las fechas técnicas se ingresan desde la ficha: la aplicación no calcula plazos de mantenimiento o certificaciones.
+No se importan equipos desde la captura de Power Apps ni se crean registros ficticios. El código identifica un equipo y no cambia al editar la ficha; desde el paso 35, la gestión de nomenclaturas permite renombrar juntos los códigos de una sigla. Administración puede actualizar sus datos o retirarlo del catálogo; las inspecciones anteriores conservan la información que tenían al registrarse. Las fechas técnicas se ingresan desde la ficha: la aplicación no calcula plazos de mantenimiento o certificaciones.
 
 ## Inspeccionar sin cuenta o con cuenta
 
-1. Elegir Extintores y escribir el código completo. La búsqueda automática carga su ficha y la fecha y estado de la última inspección disponible.
+1. Elegir Extintores, seleccionar el prefijo y escribir el número, conservando sus ceros iniciales. HPF comienza seleccionado; las placas aparecen únicamente al buscarlas. La búsqueda automática carga la ficha y su última inspección.
 2. Indicar nombres y apellidos y número de legajo. Con cuenta, el nombre queda vinculado al perfil autenticado. La fecha comienza en el día actual de Lima y se puede cambiar por una fecha anterior; el mes se deriva de ella.
 3. Elegir **Operativo**, **Requiere atención** o **Fuera de servicio**. Nunca se copia automáticamente el estado anterior. Los dos últimos requieren observaciones.
 4. Firmar en pantalla o adjuntar una imagen de la firma. Adjuntar dos fotografías obligatorias en sus espacios: **Extintor completo** y **Cartilla del extintor**, con sus datos legibles.
@@ -26,7 +26,19 @@ Un envío interrumpido conserva los datos, firma y fotos mientras la pantalla si
 
 Con cuenta, buscar el código permite abrir **Revisiones recibidas** cuando el equipo pertenece al alcance autorizado. Las cuentas normales consultan su gerencia; Administración puede consultar todas. Cada detalle contiene responsable, legajo, fecha, estado, observaciones, ficha capturada, firma y fotografías. El historial se pagina de diez en diez.
 
-El recorrido público únicamente devuelve la ficha del equipo activo y la fecha y estado de su última inspección. No expone el historial detallado, nombres anteriores, legajos, observaciones, firmas ni fotografías. Abrir el acceso público en un navegador que conserva una sesión utiliza un cliente independiente y registra el envío como sin cuenta. Un nombre declarado sin sesión no equivale a una identidad autenticada.
+El recorrido público devuelve la ficha del equipo activo, la fecha y estado de su última inspección y, desde el paso 34, únicamente sus dos fotografías publicadas: equipo completo y cartilla. No expone el historial detallado, nombres anteriores, legajos, observaciones ni firmas. Abrir el acceso público en un navegador que conserva una sesión utiliza un cliente independiente y registra el envío como sin cuenta. Un nombre declarado sin sesión no equivale a una identidad autenticada.
+
+## Nomenclaturas y última selección (paso 35)
+
+Después del paso 34, ejecutar completo [202612060035_emergency_nomenclatures.sql](../supabase/migrations/202612060035_emergency_nomenclatures.sql). La comprobación final devuelve `emergency_nomenclatures_version: 202612060035`. Es una actualización independiente: no se repite la importación del Excel ni se cambian Render o sus variables.
+
+En Administración → Gestión de Extintores → **Gestionar nomenclaturas** se pueden añadir siglas, editar el tipo que aparece debajo de ellas y eliminarlas del selector o restaurarlas. Una sigla puede contener letras, números y guiones, y termina en una letra. Las placas siguen consultándose por búsqueda, separadas de este catálogo.
+
+Renombrar una sigla también renombra los códigos de sus equipos, incluidos los retirados: `HPF-004` pasa a `NUE-004`. Conserva el identificador del equipo, los ceros iniciales y los registros de inspecciones anteriores con sus fichas originales. El servidor aplica el cambio completo en una transacción; un código repetido o una revisión desactualizada cancela toda la operación. Las siglas anteriores permiten encontrar la ficha actual por el código antiguo. Eliminar una nomenclatura solo la oculta del selector; sus equipos e inspecciones permanecen intactos.
+
+Las cuentas recuerdan solo el último prefijo o placa, nunca el número. El paso 35 guarda esta preferencia por cuenta en el servidor, con una copia local para conexiones interrumpidas; cada cuenta solo puede leer o modificar su propia elección. Un cambio de sigla actualiza también las preferencias vinculadas. Sin cuenta, la elección se conserva únicamente mientras el apartado siga abierto y vuelve a HPF al salir. Antes de activar el paso 35, el selector sigue funcionando con los pasos 33/34 y las cuentas recuerdan su elección en ese navegador.
+
+La administración de nomenclaturas consulta solo este catálogo al abrirse. No descarga el inventario, las fotografías ni el generador de Excel para mostrar el selector.
 
 ## Base de datos y archivos
 

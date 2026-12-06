@@ -46,8 +46,8 @@ export async function emergencyCodePrefixes(kind:EmergencyKind):Promise<Emergenc
  let result=await publicClient().rpc('berry_emergency_identifiers',{p_kind:kind}).abortSignal(AbortSignal.timeout(15000));
  if(result.error?.code==='PGRST202'){enhanced=false;result=await publicClient().rpc('berry_emergency_code_prefixes',{p_kind:kind}).abortSignal(AbortSignal.timeout(15000));}
  const{data,error}=result;if(error?.code==='PGRST202')return null;if(error)throw failure(error);
- if(data?.version!==(enhanced?'202611290034':'202611290033')||!Array.isArray(data.prefixes)||data.prefixes.some((item:EmergencyCodePrefix)=>!item||typeof item.prefix!=='string'||!item.prefix||item.prefix.length>79||typeof item.allows_hyphen!=='boolean'||item.description!==undefined&&typeof item.description!=='string'))throw new Error('No pudimos comprobar los prefijos del inventario.');
- return{prefixes:data.prefixes,enhanced};
+ if(!(enhanced?['202611290034','202612060035']:['202611290033']).includes(data?.version)||!Array.isArray(data.prefixes)||data.prefixes.some((item:EmergencyCodePrefix)=>!item||typeof item.prefix!=='string'||!item.prefix||item.prefix.length>79||typeof item.allows_hyphen!=='boolean'||item.description!==undefined&&typeof item.description!=='string'||item.aliases!==undefined&&(!Array.isArray(item.aliases)||item.aliases.some(alias=>typeof alias!=='string'))))throw new Error('No pudimos comprobar los prefijos del inventario.');
+ return{prefixes:data.prefixes,enhanced,managed:data.version==='202612060035'};
 }
 export async function emergencyVehicleIdentifiers(kind:EmergencyKind,query:string,signal:AbortSignal):Promise<EmergencyVehicleIdentifier[]>{
  const{data,error}=await publicClient().rpc('berry_emergency_vehicle_identifiers',{p_kind:kind,p_query:query}).abortSignal(AbortSignal.any([signal,AbortSignal.timeout(15000)]));if(error)throw failure(error);

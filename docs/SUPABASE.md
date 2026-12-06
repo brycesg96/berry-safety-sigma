@@ -233,3 +233,7 @@ La interfaz retira el editor al aprobar. Si hay mensajes o comentarios de revisi
 ## Paso 32 — fotos de perfil
 
 Ejecutar completo [202611280032_profile_photos.sql](../supabase/migrations/202611280032_profile_photos.sql). Debe devolver `profile_photo_version: 202611280032`. Es un solo script pequeño y no repite ni modifica la importación del paso 31. Habilita un bucket privado, permisos de propietario y publicación con control de versión. Véase [Perfil y evidencias](FOTOS_Y_EVIDENCIAS.md).
+
+## Nomenclaturas de equipos y última selección — paso 35
+
+Sobre el paso 34 ya instalado, ejecutar completo [202612060035_emergency_nomenclatures.sql](../supabase/migrations/202612060035_emergency_nomenclatures.sql). Debe devolver `emergency_nomenclatures_version: 202612060035`. No repite la importación del inventario ni requiere cambios de Render. Añade un catálogo privado con RLS y operaciones exclusivas de Administración para gestionar siglas y tipos; renombrar una sigla cambia juntos los códigos de sus equipos, conservando sus identificadores e inspecciones. Cada cuenta puede recordar únicamente su propio prefijo o placa. Véase [¡Yo Reviso!](YO_REVISO.md#nomenclaturas-y-última-selección-paso-35).

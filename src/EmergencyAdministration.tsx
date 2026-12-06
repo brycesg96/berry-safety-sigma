@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Download, FileSpreadsheet, FireExtinguisher, LoaderCircle, Plus, ShieldCheck } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Download, FileSpreadsheet, FireExtinguisher, LoaderCircle, Plus, ShieldCheck, Tags } from 'lucide-react';
 import { Field } from './components';
 import { WorkspacePageHeader } from './WorkspaceUI';
 import { emergencyStatus } from './emergency-equipment';
@@ -10,18 +10,20 @@ import type { YoManagement } from './yo-seguro';
 import type { CloudProfile } from './cloud-account';
 import './emergency-administration.css';
 import './emergency-equipment.css';
+const EmergencyNomenclatures=lazy(()=>import('./EmergencyNomenclatures'));
 
 export default function EmergencyAdministration({ actor, isCurrent, onBusyChange }: { actor: CloudProfile; isCurrent: () => boolean; onBusyChange: (busy: boolean) => void }) {
  const [year,setYear]=useState(()=>inspectionListToday().slice(0,4)),[ready,setReady]=useState<boolean|null>(null),[retry,setRetry]=useState(0);
  const [busy,setBusy]=useState(false),[phase,setPhase]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [catalog,setCatalog]=useState<YoManagement[]|null>(null),[editor,setEditor]=useState(false);
+ const [nomenclatures,setNomenclatures]=useState(false);
  const [download,setDownload]=useState<{url:string;name:string}|null>(null);
  const current=useRef(isCurrent);current.current=isCurrent;
  const flight=useRef(false),active=useRef(true),controller=useRef<AbortController|null>(null),fileURL=useRef('');
  const maxYear=Number(inspectionListToday().slice(0,4));
  const valid=/^\d{4}$/.test(year)&&Number(year)>=1900&&Number(year)<=maxYear;
  useEffect(()=>{active.current=true;return()=>{active.current=false;controller.current?.abort();if(fileURL.current)URL.revokeObjectURL(fileURL.current);};},[]);
- useEffect(()=>{onBusyChange(busy||editor);return()=>onBusyChange(false);},[busy,editor,onBusyChange]);
+ useEffect(()=>{onBusyChange(busy||editor||nomenclatures);return()=>onBusyChange(false);},[busy,editor,nomenclatures,onBusyChange]);
  useEffect(()=>{
   let listening=true;setReady(null);setError('');
   if(actor.role!=='admin'||!actor.enabled)return;
@@ -71,6 +73,8 @@ export default function EmergencyAdministration({ actor, isCurrent, onBusyChange
    {notice&&<p role="status" className="emergency-export-notice"><ShieldCheck size={17}/>{notice}</p>}
    {download&&<a className="text-button emergency-export-download" href={download.url} download={download.name}>Volver a descargar {download.name}</a>}
   </div>
+  <div className="emergency-nomenclatures-card"><span className="emergency-export-icon" aria-hidden="true"><Tags size={26}/></span><div><h2>Nomenclaturas y tipos</h2><p>Gestiona las siglas y cómo se identifica cada tipo de equipo.</p></div><button type="button" className="button button-outline" disabled={busy||!ready} onClick={()=>setNomenclatures(true)}>Gestionar nomenclaturas</button></div>
+  {nomenclatures&&<Suspense fallback={<p role="status" className="emergency-export-status"><LoaderCircle size={17} className="spin"/>Preparando las nomenclaturas…</p>}><EmergencyNomenclatures onClose={()=>setNomenclatures(false)}/></Suspense>}
   {editor&&catalog&&<EmergencyCatalog code="" equipment={null} catalog={catalog} inventoryEnabled onClose={()=>setEditor(false)} onSaved={equipment=>{setEditor(false);setNotice('Extintor '+equipment.code+' registrado en Berry Safety.');}}/>}
  </section>;
 }

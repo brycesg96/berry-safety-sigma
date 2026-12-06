@@ -3,7 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import './location-fields.css';
 
-export type SelectOption = { value: string; label: string; description?: string; group?: string; searchResult?: boolean; searchOnly?: boolean };
+export type SelectOption = { value: string; label: string; description?: string; group?: string; searchResult?: boolean; searchOnly?: boolean; searchText?: string };
 type Common = {
   id?: string; options: readonly SelectOption[]; placeholder?: string; disabled?: boolean; icon?: ReactNode;
   searchable?: boolean; searchLabel?: string; onSearchChange?: (query:string)=>void; loading?:boolean; emptyMessage?:string; className?: string; 'aria-label'?: string;
@@ -20,7 +20,7 @@ export function Select(props: Props) {
   const [open, setOpen] = useState(false), [active, setActive] = useState(0), [query, setQuery] = useState('');
   const [placement, setPlacement] = useState({ above: false, height: 280 });
   const typed = useRef({ text: '', at: 0 });
-  const choices = props.options.filter(option => option.searchResult ? !!normalize(query) : (!option.searchOnly || !!normalize(query)) && normalize(`${option.label} ${option.description || ''} ${option.group || ''}`).includes(normalize(query)));
+  const choices = props.options.filter(option => option.searchResult ? !!normalize(query) : (!option.searchOnly || !!normalize(query)) && normalize(`${option.label} ${option.description || ''} ${option.group || ''} ${option.searchText || ''}`).includes(normalize(query)));
   const selected = props.options.filter(option => values.includes(option.value));
   const selectionLabels = values.filter(Boolean).map(value => props.options.find(option => option.value === value)?.label || value);
   const selectedIndex = Math.max(0, choices.findIndex(option => values.includes(option.value)));

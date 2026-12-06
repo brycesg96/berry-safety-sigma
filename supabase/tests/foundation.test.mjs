@@ -2330,6 +2330,73 @@ test('legacy retries retain their original files and longer notes, while cartill
  }
 });
 
+
+const nomenclatures=(user='admin')=>safetyAs(user,"select public.berry_admin_emergency_nomenclatures('extinguisher') value");
+const nomenclatureSave=(original,expected,prefix,description='Tipo de prueba',enabled=true,user='admin')=>safetyAs(user,"select public.berry_save_emergency_nomenclature('extinguisher',$1,$2,$3,$4,$5) value",[original,expected,prefix,description,enabled]);
+const selection=(user='worker')=>safetyAs(user,"select public.berry_emergency_selection($1,'extinguisher') value",[safetyUsers[user]]);
+const selectionSave=(value,plate=false,user='worker',actor=safetyUsers[user])=>safetyAs(user,"select public.berry_save_emergency_selection($1,'extinguisher',$2,$3) value",[actor,value,plate]);
+test('nomenclature migration is repeatable, keeps inventory snapshots and private data intact, and seeds HPF',async()=>{
+ const snapshot=async()=>JSON.stringify((await db.query("select (select jsonb_agg(to_jsonb(e) order by id) from public.berry_emergency_equipment e) equipment,(select jsonb_agg(to_jsonb(i) order by id) from public.berry_emergency_inspections i) inspections")).rows);
+ const before=await snapshot(),sql=await readFile(new URL('../migrations/202612060035_emergency_nomenclatures.sql',import.meta.url),'utf8');await db.exec(sql);await db.exec(sql);assert.equal(await snapshot(),before);
+ const catalog=(await as('anon',null,"select public.berry_emergency_identifiers('extinguisher') value")).rows[0].value;assert.equal(catalog.version,'202612060035');assert.ok(catalog.prefixes.some(row=>row.prefix==='HPF'));
+ for(const row of catalog.prefixes)assert.deepEqual(Object.keys(row).sort(),['aliases','allows_hyphen','description','prefix']);
+ for(const table of ['emergency_nomenclatures','emergency_prefix_aliases','emergency_selections']){
+  assert.equal((await db.query('select relrowsecurity value from pg_class where oid=$1::regclass',['berry_private.'+table])).rows[0].value,true);
+  await denied(()=>as('anon',null,'select * from berry_private.'+table));await denied(()=>safetyAs('worker','select * from berry_private.'+table));
+ }
+});
+test('only administrators manage namespace labels and public types, including unused future namespaces',async()=>{
+ await denied(()=>nomenclatures('worker'));await denied(()=>as('anon',null,"select public.berry_admin_emergency_nomenclatures('extinguisher')"));
+ await denied(()=>nomenclatureSave(null,0,'ZZN','Tractores',true,'worker'));
+ const added=(await nomenclatureSave(null,0,'ZZN','Tractores')).rows[0].value.row;assert.equal(added.revision,1);assert.equal(added.equipment_count,0);
+ const rows=(await as('anon',null,"select public.berry_emergency_identifiers('extinguisher') value")).rows[0].value.prefixes;assert.equal(rows.find(row=>row.prefix==='ZZN').description,'Tractores');
+ await assert.rejects(()=>nomenclatureSave(null,0,'ZZN','Duplicada'),error=>error.code==='23505');
+ await assert.rejects(()=>nomenclatureSave(null,0,'INVALID 123',''),error=>error.code==='22023');
+ await nomenclatureSave('ZZN',1,'ZZN','Camiones');await assert.rejects(()=>nomenclatureSave('ZZN',1,'ZZN','Edición antigua'),error=>error.code==='40001');
+ const changed=(await nomenclatures()).rows[0].value.rows.find(row=>row.prefix==='ZZN');assert.equal(changed.description,'Camiones');assert.equal(changed.revision,2);
+});
+test('account selections belong only to their owner and keep a prefix or plate without equipment numbers',async()=>{
+ await selectionSave('HPF');assert.deepEqual((await selection()).rows[0].value.selection,{value:'HPF',is_plate:false});
+ assert.equal((await selection('other')).rows[0].value.selection,null);
+ await denied(()=>selectionSave('HPF',false,'worker',safetyUsers.other));
+ await denied(()=>as('anon',null,"select public.berry_emergency_selection($1,'extinguisher')",[safetyUsers.worker]));
+ await assert.rejects(()=>selectionSave('HPF-100'),error=>error.code==='22023');
+ await selectionSave('CCX-123',true);assert.deepEqual((await selection()).rows[0].value.selection,{value:'CCX-123',is_plate:true});
+ await assert.rejects(()=>selectionSave('HPT-05',true),error=>error.code==='22023');await assert.rejects(()=>selectionSave('missing',true),error=>error.code==='22023');
+});
+test('renaming changes every matching equipment atomically, preserves IDs, leading zeros, snapshots and plate identifiers, and updates remembered choices',async()=>{
+ for(const [index,code]of[['01','NSP-004'],['02','NSP-021-1']])await db.query("insert into public.berry_emergency_equipment(id,kind,code,location,created_by,updated_by,identifier_kind,placement_kind)values($1,'extinguisher',$2,'Taller',$3,$3,'code','Tractor')",['fb350000-0000-4000-8000-0000000000'+index,code,photoUser]);
+ await db.query("insert into public.berry_emergency_equipment(id,kind,code,location,created_by,updated_by,identifier_kind)values('fb350000-0000-4000-8000-000000000003','extinguisher','NSP-999','Vehículo',$1,$1,'plate')",[photoUser]);
+ const original=(await db.query("select id,revision from public.berry_emergency_equipment where code='NSP-004'")).rows[0];
+ await selectionSave('NSP');const row=(await nomenclatures()).rows[0].value.rows.find(row=>row.prefix==='NSP');assert.equal(row.description,'Tractores');
+ const inspectionBefore=JSON.stringify((await db.query('select * from public.berry_emergency_inspections order by id')).rows);
+ const renamed=(await nomenclatureSave('NSP',row.revision,'NUE','Equipos móviles')).rows[0].value;assert.equal(renamed.renamed_equipment,2);
+ assert.equal((await db.query('select code from public.berry_emergency_equipment where id=$1',[original.id])).rows[0].code,'NUE-004');
+ assert.equal((await db.query('select revision from public.berry_emergency_equipment where id=$1',[original.id])).rows[0].revision,original.revision+1);
+ assert.ok((await db.query("select 1 from public.berry_emergency_equipment where code='NUE-021-1'")).rows.length);
+ assert.ok((await db.query("select 1 from public.berry_emergency_equipment where code='NSP-999' and identifier_kind='plate'")).rows.length);
+ assert.equal(JSON.stringify((await db.query('select * from public.berry_emergency_inspections order by id')).rows),inspectionBefore);
+ assert.deepEqual((await selection()).rows[0].value.selection,{value:'NUE',is_plate:false});
+ const publicRows=(await as('anon',null,"select public.berry_emergency_identifiers('extinguisher') value")).rows[0].value.prefixes;assert.ok(!publicRows.some(row=>row.prefix==='NSP'));assert.deepEqual(publicRows.find(row=>row.prefix==='NUE').aliases,['NSP']);
+ assert.equal((await as('anon',null,"select public.berry_emergency_cartilla('extinguisher','NSP-004') value")).rows[0].value.equipment.id,original.id);
+ assert.equal((await as('anon',null,"select public.berry_emergency_lookup('extinguisher','NSP-004') value")).rows[0].value.equipment.code,'NUE-004');
+ assert.equal((await as('anon',null,"select public.berry_emergency_cartilla('extinguisher','NSP-999') value")).rows[0].value.equipment.code,'NSP-999');
+ await db.exec(await readFile(new URL('../migrations/202612060035_emergency_nomenclatures.sql',import.meta.url),'utf8'));
+ assert.equal((await nomenclatures()).rows[0].value.rows.find(row=>row.prefix==='NUE').description,'Equipos móviles');assert.ok(!(await nomenclatures()).rows[0].value.rows.some(row=>row.prefix==='NSP'));
+});
+test('a conflicting equipment code rolls back the entire namespace rename; retirement hides only the option',async()=>{
+ await db.query("insert into public.berry_emergency_equipment(id,kind,code,location,created_by,updated_by,identifier_kind)values('fb350000-0000-4000-8000-000000000004','extinguisher','COL-004','Vehículo',$1,$1,'plate')",[photoUser]);
+ const before=JSON.stringify((await db.query('select id,code,revision from public.berry_emergency_equipment order by id')).rows);
+ const row=(await nomenclatures()).rows[0].value.rows.find(row=>row.prefix==='NUE');
+ await assert.rejects(()=>nomenclatureSave('NUE',row.revision,'COL'),error=>error.code==='23505');assert.equal(JSON.stringify((await db.query('select id,code,revision from public.berry_emergency_equipment order by id')).rows),before);
+ assert.ok((await nomenclatures()).rows[0].value.rows.some(row=>row.prefix==='NUE'));assert.ok(!(await nomenclatures()).rows[0].value.rows.some(row=>row.prefix==='COL'));
+ await nomenclatureSave('NUE',row.revision,'NUE','Equipos móviles',false);
+ assert.ok(!(await as('anon',null,"select public.berry_emergency_identifiers('extinguisher') value")).rows[0].value.prefixes.some(row=>row.prefix==='NUE'));assert.equal((await selection()).rows[0].value.selection,null);
+ assert.equal(JSON.stringify((await db.query('select id,code,revision from public.berry_emergency_equipment order by id')).rows),before);
+ const retired=(await nomenclatures()).rows[0].value.rows.find(row=>row.prefix==='NUE');await nomenclatureSave('NUE',retired.revision,'NUE','Equipos móviles',true);
+ assert.equal((await selection()).rows[0].value.selection.value,'NUE');
+});
+
 let failed;
 try {
   await setup();
