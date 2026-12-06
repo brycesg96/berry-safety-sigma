@@ -38,6 +38,7 @@
 .profile-summary-actions{display:grid;gap:10px;margin-top:20px}
 .app-shell .profile-summary-actions>.button{min-height:48px;margin:0;padding:12px 16px;font-size:14px;line-height:1.5;border-radius:12px}
 .profile-summary-actions>.button-primary{justify-content:space-between}
+.cloud-account-page .profile-photo-actions .button.button-primary{background:#183f32;color:#fff;border-color:#c6d7bf}
 .profile-summary-actions>.button>svg{flex-shrink:0}
 .app-shell .profile-summary-actions>.profile-logout{background:transparent;box-shadow:none;color:var(--safety-text-secondary);border-color:var(--safety-border);font-weight:500}
 .app-shell .profile-summary-actions>.profile-logout:hover:enabled{background:var(--safety-surface-soft);color:var(--safety-text)}

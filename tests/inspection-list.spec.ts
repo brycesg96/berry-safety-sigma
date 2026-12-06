@@ -124,7 +124,7 @@ for (const width of [1366, 390]) test(`tarjetas seleccionables combinan estados,
     }
   });
   const before = await storedSnapshot(page);
-  await page.reload(); const menu = page.getByRole('button', { name: 'Abrir menú', exact: true }); if (await menu.isVisible()) await menu.click();
+  await page.reload(); const menu = page.getByRole('button', { name: 'Abrir menú', exact: true, includeHidden: true }); await menu.waitFor({state:'attached'}); if (await menu.isVisible()) await menu.click();
   await page.locator('.sidebar-nav').getByRole('button', { name: 'Mis inspecciones', exact: true }).click();
   const rows = page.locator('.inspection-list-row'), group = page.getByRole('group', { name: 'Filtrar inspecciones por estado', exact: true });
   await expect(page.getByRole('list', { name: 'Qué puedes hacer en tus inspecciones', exact: true }).getByRole('listitem')).toHaveCount(4);

@@ -43,11 +43,11 @@ test('una cuenta normal solo filtra áreas de su propia gerencia', async ({ page
 });
 
 test('Hoy usa el día de Lima, excluye ambos límites externos y avanza al cambiar de día', async ({ page, context }) => {
-  await page.clock.install({time:new Date('2026-11-25T04:58:00Z')});await page.clock.pauseAt(new Date('2026-11-25T04:59:59Z'));
+  await page.clock.install({time:new Date('2026-11-25T04:58:00Z')});
   const state = await mockSafety(context);
   const rows=[['2026-11-24T04:59:59Z','Antes'],['2026-11-24T05:00:00Z','Inicio del día'],['2026-11-25T04:59:59Z','Final del día'],['2026-11-25T05:00:00Z','Día siguiente']];
   rows.forEach(([created_at,title],index)=>state.rows.push(safetyRow({id:`ab000000-0000-4000-8000-${String(index).padStart(12,'0')}`,created_at,title})));
-  await enterSafety(page); await expect(page.locator('.safety-submission')).toHaveCount(2);
+  await enterSafety(page);await page.clock.pauseAt(new Date('2026-11-25T04:59:59Z')); await expect(page.locator('.safety-submission')).toHaveCount(2);
   await expect(page.locator('.safety-document-list')).toContainText('Inicio del día');
   await expect(page.locator('.safety-document-list')).not.toContainText('Antes');
   const bounds=()=>new URLSearchParams(state.listQueries.at(-1)).getAll('created_at');

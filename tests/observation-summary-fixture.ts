@@ -20,6 +20,7 @@ export async function insertSummaryFixture(page: Page) {
       { id: 'three', description: 'Mejorar el almacenamiento de materiales.', correctiveAction: action, severity: 'baja', dueDate: '2026-12-31', photos: Array.from({ length: 3 }, (_, index) => photo(4, index)) },
     ] };
     const request = indexedDB.open('berry-safety', 1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('inspections',{keyPath:'id'});
     const db = await new Promise<IDBDatabase>((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = reject; });
     const tx = db.transaction('inspections', 'readwrite'); tx.objectStore('inspections').put(draft);
     await new Promise<void>((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onerror = reject; }); db.close();

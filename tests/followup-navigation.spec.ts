@@ -36,7 +36,8 @@ async function openReport(page: Page, options: { recipientView?: boolean; inspec
 }
 
 async function openExistingReport(page: Page, recipientView = false) {
-  const menu = page.getByRole('button', { name: 'Abrir menú', exact: true });
+  const menu = page.getByRole('button', { name: 'Abrir menú', exact: true, includeHidden: true });
+  await menu.waitFor({state:'attached'});
   if (await menu.isVisible()) await menu.click();
   await page.locator('.sidebar-nav').getByRole('button', { name: recipientView ? 'Buzón de Inspecciones' : 'Mis inspecciones', exact: true }).click();
   await page.getByRole('button', { name: recipientView ? 'Revisar inspección' : 'Revisar informe', exact: true }).click();
