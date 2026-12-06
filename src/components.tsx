@@ -33,7 +33,13 @@ export function Modal({ title, children, onClose, wide = false, className = '' }
       if (dialogs[dialogs.length - 1] !== ref.current) return;
       if (e.key === 'Escape') closeRef.current();
       if (e.key === 'Tab') {
-        const focusable = ref.current?.querySelectorAll<HTMLElement>('button, input, textarea, a[href], [tabindex="0"]');
+        const focusable = [...(ref.current?.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href], summary, [tabindex]') || [])].filter(element => {
+          if (element.tabIndex < 0 || element.matches(':disabled') || element.closest('[inert]') || !element.getClientRects().length || getComputedStyle(element).visibility !== 'visible' || element.checkVisibility?.() === false) return false;
+          for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+            if (parent.tagName === 'DETAILS' && !parent.hasAttribute('open') && element.closest('summary')?.parentElement !== parent) return false;
+          }
+          return true;
+        });
         if (!focusable?.length) return;
         const first = focusable[0], last = focusable[focusable.length - 1];
         if (e.shiftKey && (document.activeElement === first || document.activeElement === ref.current)) { e.preventDefault(); last.focus(); }

@@ -315,7 +315,12 @@ test('el envío mantiene la carga hasta la respuesta y recupera el control tras 
  let release!:()=>void,attempts=0;const responseReady=new Promise<void>(resolve=>{release=resolve;});
  await context.route('**/api/reports/send',async route=>{attempts++;if(attempts>1)return route.fallback();await responseReady;await route.fulfill({status:503,json:{ok:false,message:'Servicio temporalmente no disponible.'}});});
  try{
-  await page.getByRole('button',{name:'Enviar inspección',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Enviar inspección',exact:true});await dialog.getByRole('button',{name:'Enviar informe por correo',exact:true}).click();
+  await page.getByRole('button',{name:'Enviar inspección',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Enviar inspección',exact:true});
+  await expect(dialog.getByRole('region',{name:'Informe adjunto',exact:true})).toContainText('XLSX');
+  await expect(dialog.getByRole('list',{name:'Responsables del informe',exact:true}).getByRole('listitem')).toHaveCount(2);
+  await expect(dialog).not.toContainText('Las personas indicadas recibirán la inspección');await expect(dialog).not.toContainText('El correo también se enviará');
+  await dialog.screenshot({path:test.info().outputPath('envio-cuenta-autenticada.png')});
+  await dialog.getByRole('button',{name:'Enviar informe por correo',exact:true}).click();
   await expect.poll(()=>attempts).toBe(1);await expect(dialog.locator('.operation-card')).toContainText('Solicitando el envío');await expect(dialog.locator('.operation-steps>.is-complete')).toHaveCount(1);await expect(dialog.getByRole('button',{name:'Enviar informe por correo',exact:true})).toHaveCount(0);await expect(dialog).toBeFocused();
   await page.keyboard.press('Escape');await expect(dialog).toBeVisible();expect(state.sends).toBe(0);expect(state.rows.get(draft.id)!.code).toBeUndefined();
   release();await expect(dialog.getByRole('alert')).toContainText('Servicio temporalmente no disponible.');await expect(dialog.locator('.operation-card')).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Enviar informe por correo',exact:true})).toBeEnabled();

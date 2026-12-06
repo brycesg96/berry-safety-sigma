@@ -91,7 +91,7 @@ export function FollowUp({ inspection, actor, onChange, onBack, readOnly = false
       <CorrectionForm key={o.id} inspection={inspection} observationId={o.id} actor={actor} owner={reviewer} recipient={recipient && !readOnly} showCorrectionAuthor={showCorrectionAuthor} onChange={onChange}/>
     </section>)}
     {preview && <PhotoViewer photo={preview} photos={inspection.observations.find(observation => observation.photos.some(item => item.id === preview.id))?.photos} onPhotoChange={setPreview} onClose={() => setPreview(null)}/>}
-    {mailOpen && <Modal title="Envío por correo" onClose={() => !busy && setMailOpen(false)}><CloudReportSendForm inspection={inspection} actorId={actor.id} onBusyChange={setBusy} onChange={updated => { onChange(updated); setMailOpen(false); }}/></Modal>}
+    {mailOpen && <Modal title="Envío por correo" className="report-send-dialog" onClose={() => !busy && setMailOpen(false)}><CloudReportSendForm inspection={inspection} actorId={actor.id} onBusyChange={setBusy} onChange={updated => { onChange(updated); setMailOpen(false); }}/></Modal>}
   </>;
 }
 function CorrectionForm({ inspection, observationId, actor, owner, recipient, showCorrectionAuthor, onChange }: { inspection: Inspection; observationId: string; actor: DemoAccount; owner: boolean; recipient: boolean; showCorrectionAuthor: boolean; onChange: (d: Inspection) => void }) {

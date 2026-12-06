@@ -9,6 +9,7 @@ import { rememberInspectionTexts } from './inspection-texts';
 import { inspectionPeople } from './registration';
 import { CloudReportSendForm } from './CloudReportSendForm';
 import { SendProgress } from './OperationCard';
+import { ReportSendSummary } from './ReportSendSummary';
 export function ReportSendForm({ inspection, actorId, onPrepare, onChange, onBusyChange, onSave }: { inspection: Inspection; actorId: string; onPrepare: () => Promise<Inspection>; onChange: (d: Inspection) => void; onBusyChange?: (busy: boolean) => void; onSave?: () => Promise<Inspection> }) {
   if (inspection.storage === 'cloud') return <CloudReportSendForm inspection={inspection} actorId={actorId} onChange={onChange} onBusyChange={onBusyChange} onSave={onSave}/>;
   return <LocalReportSendForm inspection={inspection} actorId={actorId} onPrepare={onPrepare} onChange={onChange} onBusyChange={onBusyChange} onSave={onSave}/>;
@@ -54,16 +55,14 @@ function LocalReportSendForm({ inspection, actorId, onPrepare, onChange, onBusyC
   }
   if(busy)return <SendProgress stage={stage}/>;
   return <div className="report-send-form">
-    <p>Las personas indicadas recibirán la inspección en su cuenta y el registro en formato Excel (.xlsx) adjunto al correo.</p>
-    {!inspection.delivery && <p>El correo también se enviará a <strong>{inspection.inspectorEmail}</strong> en Para.</p>}
-    <p><strong>Responde a (CC):</strong> {cc.length?cc.join(', '):'Sin correos asociados'}</p>
+    <ReportSendSummary inspection={inspection} copies={cc}/>
     <p className="local-admin-note">El Excel utiliza la plantilla de inspecciones internas. El número de registro definitivo y la sincronización de levantamientos entre dispositivos siguen pendientes.</p>
     {accepted?<p className="notice" role="status">Make aceptó el informe (HTTP {receipt.upstreamStatus}). La recepción del correo por Outlook aún no está confirmada.</p>:<>
       {receipt && <p className="notice" role="status">{receipt.state==='pending'?'Hay un intento pendiente. Revisa Make antes de repetir.':receipt.message || 'Recepción no confirmada.'} Se conserva el mismo ID para consultar el intento, sin reenvíos automáticos.</p>}
       {!api?<p className="notice">Falta conectar el backend de correo.</p>:null}
-      <button type="button" className="button button-primary full-width" disabled={busy || !api || cc.length>50 || inspection.responsibles.length>50} onClick={()=>void submit()}>{busy?<LoaderCircle className="spin" size={16}/>:<Send size={16}/>} {receipt?'Revisar recepción en Make':'Enviar informe por correo'}</button>
     </>}
     {(cc.length>50 || inspection.responsibles.length>50) && <p className="notice notice-error" role="alert">Se permiten hasta 50 responsables y 50 correos en copia por informe. Ajusta las asociaciones antes de enviar.</p>}
     {error && <p className="notice notice-error" role="alert"><Info size={16}/>{error}</p>}
+    {!accepted && <div className="report-send-action"><button type="button" className="button button-primary full-width" disabled={busy || !api || cc.length>50 || inspection.responsibles.length>50} onClick={()=>void submit()}>{busy?<LoaderCircle className="spin" size={16} aria-hidden="true"/>:<Send size={16} aria-hidden="true"/>} {receipt?'Revisar recepción en Make':'Enviar informe por correo'}</button></div>}
   </div>;
 }

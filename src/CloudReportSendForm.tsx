@@ -11,6 +11,7 @@ import type { Inspection } from './model';
 import { validateStep } from './model';
 import { completeInspectionCause } from './registration';
 import { SendProgress } from './OperationCard';
+import { ReportSendSummary } from './ReportSendSummary';
 
 export function CloudReportSendForm({ inspection, actorId, onChange, onBusyChange, onSave }: { inspection: Inspection; actorId: string; onChange: (inspection: Inspection) => void; onBusyChange?: (busy: boolean) => void; onSave?: () => Promise<Inspection> }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -52,5 +53,11 @@ export function CloudReportSendForm({ inspection, actorId, onChange, onBusyChang
     } finally { lock.current = false; setBusy(false); onBusyChange?.(false); }
   };
   if (busy) return <SendProgress stage={stage}/>;
-  return <div className="report-send-form"><p>{inspection.delivery ? inspection.emailDelivery?.message || 'El informe está guardado. Puedes comprobar el envío sin generar otro número de registro ni repetir un correo ya solicitado.' : 'Las personas indicadas recibirán la inspección en su cuenta y el registro en formato Excel (.xlsx) adjunto al correo.'}</p>{!inspection.delivery && <p>El correo también se enviará a <strong>{inspection.inspectorEmail}</strong> en Para.</p>}<p><strong>Responde a (CC):</strong> {cc.length ? cc.join(', ') : 'Sin correos asociados'}</p><button type="button" className="button button-primary full-width" disabled={cc.length > 50} onClick={() => void send()}><Send size={17}/> {inspection.delivery ? 'Comprobar envío' : 'Enviar informe por correo'}</button>{cc.length > 50 && <p className="error-message" role="alert">Se permiten hasta 50 correos en copia.</p>}{error && <p className="notice notice-error" role="alert">{error}</p>}</div>;
+  return <div className="report-send-form">
+    <ReportSendSummary inspection={inspection} copies={cc}/>
+    {inspection.delivery && <p className="notice" role="status">{inspection.emailDelivery?.message || 'El informe está guardado. Puedes comprobar el envío sin generar otro número de registro ni repetir un correo ya solicitado.'}</p>}
+    {cc.length > 50 && <p className="error-message" role="alert">Se permiten hasta 50 correos en copia.</p>}
+    {error && <p className="notice notice-error" role="alert">{error}</p>}
+    <div className="report-send-action"><button type="button" className="button button-primary full-width" disabled={cc.length > 50} onClick={() => void send()}><Send size={17} aria-hidden="true"/> {inspection.delivery ? 'Comprobar envío' : 'Enviar informe por correo'}</button></div>
+  </div>;
 }

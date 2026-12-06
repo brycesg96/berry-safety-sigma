@@ -45,7 +45,7 @@ test('envío sin claves adjunta Excel, responsables y CC de jefes y conserva el 
   await route.fulfill({json:{ok:true,receipt:'http_accepted',request_id:data.inspection.id,email_requested:true,upstream_status:200,outlook_status:'not_confirmed'}});
  });
  await prepare(page,true);
- const dialog=page.getByRole('dialog');await expect(dialog).toContainText('jefe@example.com, gerente@example.com');
+ const dialog=page.getByRole('dialog');await dialog.getByText('Copias (CC)',{exact:true}).click();await expect(dialog.getByRole('list', {name:'Copias del informe', exact:true}).getByRole('listitem')).toHaveText(['jefe@example.com', 'gerente@example.com']);
  await expect(dialog.getByRole('textbox')).toHaveCount(0);
  await dialog.getByRole('button',{name:'Enviar informe por correo',exact:true}).click();
  await expect.poll(() => captured?.inspection?.area).toBeTruthy();
