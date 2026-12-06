@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { EmergencyKind } from './emergency-equipment';
 import type { EmergencyCodePrefix } from './emergency-codes';
-import { splitEmergencyCode } from './emergency-codes';
+import { defaultEmergencyPrefix, splitEmergencyCode } from './emergency-codes';
 import { emergencySelection, saveEmergencySelection } from './emergency-nomenclatures';
 import type { EmergencySelection } from './emergency-nomenclatures';
 
@@ -31,7 +31,7 @@ export function useEmergencySelection({actor,kind,prefixes,managed,onRestore,blo
  const validate=(choice:EmergencySelection|null)=>{
   if(choice?.is_plate)return choice;
   const found=rows.current?.find(row=>row.prefix===choice?.value||row.aliases?.includes(choice?.value||''));
-  return found?{value:found.prefix,is_plate:false}:{value:rows.current?.find(row=>row.prefix==='HPF')?.prefix||rows.current?.[0]?.prefix||'',is_plate:false};
+  return found?{value:found.prefix,is_plate:false}:{value:defaultEmergencyPrefix(rows.current||[]),is_plate:false};
  };
  const apply=(choice:EmergencySelection|null)=>{
   const valid=validate(choice);state.current.selection=valid;state.current.recorded=!actor||equal(read(actor,kind)?.selection,valid);

@@ -1,4 +1,5 @@
 export type EmergencyCodePrefix = { prefix: string; allows_hyphen: boolean; description?: string; aliases?: string[] };
+export const defaultEmergencyPrefix=(prefixes:EmergencyCodePrefix[])=>prefixes.find(row=>row.prefix==='HPF'||row.aliases?.includes('HPF'))?.prefix||prefixes[0]?.prefix||'';
 
 // The last letter ends the prefix: T9J-834, CM-B663 and HPE-021-1 keep
 // their original identifiers. Never convert the numeric part to Number.

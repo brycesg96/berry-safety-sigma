@@ -1,7 +1,7 @@
 import { EmergencyLatestPhotos } from './EmergencyLatestPhotos';
 import { emergencyIdentifierKind } from './emergency-codes';
 import { EmergencyCodePicker } from './EmergencyCodePicker';
-import { completeEmergencyCode, splitEmergencyCode } from './emergency-codes';
+import { completeEmergencyCode, defaultEmergencyPrefix, splitEmergencyCode } from './emergency-codes';
 import type { EmergencyCodePrefix } from './emergency-codes';
 import { useEmergencySelection } from './useEmergencySelection';
 import { NOMENCLATURES_CHANGED } from './emergency-nomenclatures';
@@ -47,7 +47,7 @@ export default function EmergencyInspections({actor,admin=false,onBack,onBusyCha
   const parts=splitEmergencyCode(code);if(!parts)return;
   const active=prefixes.find(row=>row.prefix===parts.prefix||row.aliases?.includes(parts.prefix));
   if(active?.prefix===parts.prefix)return;
-  sequence.current++;setResult(undefined);setCode(active?`${active.prefix}-${parts.number}`:prefixes.length?`${prefixes.find(row=>row.prefix==='HPF')?.prefix||prefixes[0].prefix}-`:'');
+  sequence.current++;setResult(undefined);setCode(active?`${active.prefix}-${parts.number}`:prefixes.length?`${defaultEmergencyPrefix(prefixes)}-`:'');
  },[prefixes,isPlate,busy,hasEdits]);
  const canSearch=!prefixLoading&&!!code.trim()&&(!prefixes||isPlate||completeEmergencyCode(code));
  const needsCatalog=isAdmin||!!result&&!result.equipment.area_id;
@@ -90,7 +90,7 @@ export default function EmergencyInspections({actor,admin=false,onBack,onBusyCha
    </>}
    {!actor&&<p className="er-footer">¡Yo Reviso! · Una revisión que ayuda a cuidar a todos.</p>}
   </Content>
-  {editor&&<EmergencyCatalog equipment={editor.equipment} code={code} catalog={catalog} inventoryEnabled={inventoryEnabled} onClose={()=>setEditor(null)} onSaved={equipment=>{rememberSelection(equipment.code,enhanced&&emergencyIdentifierKind(equipment)==='plate');setEditor(null);setPanel('card');setIsPlate(enhanced&&emergencyIdentifierKind(equipment)==='plate');setCode(equipment.code);setPrefixRetry(value=>value+1);setRefresh(value=>value+1);}}/>}
+  {editor&&<EmergencyCatalog equipment={editor.equipment} code={isPlate||completeEmergencyCode(code)?code:''} catalog={catalog} inventoryEnabled={inventoryEnabled} onClose={()=>setEditor(null)} onSaved={equipment=>{rememberSelection(equipment.code,enhanced&&emergencyIdentifierKind(equipment)==='plate');setEditor(null);setPanel('card');setIsPlate(enhanced&&emergencyIdentifierKind(equipment)==='plate');setCode(equipment.code);setPrefixRetry(value=>value+1);setRefresh(value=>value+1);}}/>}
   {navigation&&<Modal title="Tienes una inspección en curso" onClose={()=>setNavigation(null)}><p className="modal-description">Si continúas, descartarás los datos y archivos de esta revisión que todavía no tiene confirmación.</p><div className="modal-actions"><button className="button button-outline" onClick={()=>setNavigation(null)}>Seguir revisando</button><button className="button button-primary er-primary" onClick={()=>{const target=navigation;setNavigation(null);applyNavigation(target);}}>Descartar y continuar</button></div></Modal>}
  </div>;
 }
