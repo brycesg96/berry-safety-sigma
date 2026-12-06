@@ -22,8 +22,9 @@ function persist(actor:string,kind:EmergencyKind,selection:EmergencySelection){
  }).catch(()=>{/* Keep the local pending choice for the next visit. */});
  queues.set(id,queued);void queued.finally(()=>{if(queues.get(id)===queued)queues.delete(id);});
 }
-export function useEmergencySelection({actor,kind,prefixes,managed,onRestore}:{actor?:string;kind:EmergencyKind;prefixes:EmergencyCodePrefix[]|null;managed:boolean;onRestore:(value:string,plate:boolean)=>void}){
+export function useEmergencySelection({actor,kind,prefixes,managed,onRestore,blocked=false}:{actor?:string;kind:EmergencyKind;prefixes:EmergencyCodePrefix[]|null;managed:boolean;onRestore:(value:string,plate:boolean)=>void;blocked?:boolean}){
  const restore=useRef(onRestore);restore.current=onRestore;
+ const interacting=useRef(blocked);interacting.current=blocked;
  const rows=useRef(prefixes);rows.current=prefixes;
  const guest=useRef(new Map<EmergencyKind,EmergencySelection>()),scope=actor||'guest';
  const state=useRef<{scope:string;kind:EmergencyKind;initialized:boolean;touched:boolean;recorded:boolean;selection:EmergencySelection|null}>({scope,kind,initialized:false,touched:false,recorded:false,selection:null});
@@ -47,7 +48,7 @@ export function useEmergencySelection({actor,kind,prefixes,managed,onRestore}:{a
   const controller=new AbortController(),cached=read(actor,kind);
   if(cached?.pending){const choice=validate(cached.selection);write(actor,kind,{selection:choice,pending:true});persist(actor,kind,choice);return;}
   void emergencySelection(actor,kind,controller.signal).then(choice=>{
-   if(controller.signal.aborted||state.current.scope!==scope||state.current.kind!==kind||state.current.touched)return;
+   if(controller.signal.aborted||state.current.scope!==scope||state.current.kind!==kind||state.current.touched||interacting.current)return;
    if(choice)write(actor,kind,{selection:choice,pending:false});
    if(rows.current)apply(choice);
   }).catch(()=>{/* A cached account choice or HPF remains usable offline. */});

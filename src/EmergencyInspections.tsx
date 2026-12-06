@@ -32,7 +32,7 @@ export default function EmergencyInspections({actor,admin=false,onBack,onBusyCha
  const[editor,setEditor]=useState<{equipment:EmergencyEquipment|null}|null>(null),[navigation,setNavigation]=useState<'back'|'change'|EmergencyKind|null>(null);
  const [panel,setPanel]=useState<'card'|'new'>('card');const panelId=useId();
  const sequence=useRef(0),codeInput=useRef<HTMLInputElement>(null);
- const rememberSelection=useEmergencySelection({actor:actor?.id,kind,prefixes,managed,onRestore:(value,plate)=>{sequence.current++;setCode(value);setIsPlate(plate);setResult(undefined);setError('');}});
+ const rememberSelection=useEmergencySelection({actor:actor?.id,kind,prefixes,managed,blocked:busy||hasEdits||!!editor,onRestore:(value,plate)=>{sequence.current++;setCode(value);setIsPlate(plate);setResult(undefined);setError('');}});
  const switchPanel=(next:'card'|'new',focus=false)=>{if(busy)return;setPanel(next);if(focus)document.getElementById(`${panelId}-${next}-tab`)?.focus();};
  const isAdmin=!!actor&&admin;
  useEffect(()=>{let active=true;setReady(null);setError('');void emergencyStatus().then(value=>{if(active){setReady(value.ready);setInventoryEnabled(value.inventory);}}).catch(problem=>{if(active){setReady(false);setError(problem instanceof Error?problem.message:'No pudimos abrir ¡Yo Reviso!.');}});return()=>{active=false;};},[retry]);
