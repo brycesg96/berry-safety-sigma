@@ -34,7 +34,7 @@ for (const width of [320, 390, 768, 1440]) test(`las siluetas esperan la consult
     await page.getByLabel(/^Contraseña/).fill('Fictitious!47');
     await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
     const loading = page.locator('.berry-loading-state');
-    await expect(loading.getByRole('status')).toHaveText('Consultando tu perfil…');
+    await expect(loading.getByRole('status')).toHaveText('Preparando tu espacio de trabajo…');
     await expect(loading.locator('.berry-skeleton-chrome')).toBeVisible();
     await expect(loading.locator('button,input,textarea,a,[tabindex]')).toHaveCount(0);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -48,7 +48,7 @@ for (const width of [320, 390, 768, 1440]) test(`las siluetas esperan la consult
     await page.evaluate(() => document.documentElement.style.zoom = '100%');
     await page.screenshot({ path: test.info().outputPath(`consulta-${width}.png`), fullPage: true });
     // No animation or elapsed time may complete the pending request.
-    await expect(loading.getByRole('status')).toHaveText('Consultando tu perfil…');
+    await expect(loading.getByRole('status')).toHaveText('Preparando tu espacio de trabajo…');
     release();
     await expect(page.getByRole('heading', { name: 'Yo Seguro', exact: true })).toBeVisible();
     await expect(loading).toHaveCount(0);

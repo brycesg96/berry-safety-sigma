@@ -105,12 +105,23 @@ export async function loadCloudInspections(actor: string, options: { includePend
   await actorIs(actor);
   const ready = await cloudRpc<string>('berry_cloud_session', {});
   if (ready !== actor) throw new Error('La sesión cambió. Vuelve a iniciar sesión para continuar.');
-  const rows: CloudInspectionRow[] = [];
-  for (let offset = 0; ; offset += 100) {
-    const { data, error } = await supabaseClient().from('berry_inspections').select('*').is('deleted_at', null).or(`author_id.eq.${actor},data->delivery->recipientIds.cs.${JSON.stringify([actor])}`).order('updated_at', { ascending: false }).order('id').range(offset, offset + 99).retry(false).abortSignal(AbortSignal.timeout(12000));
-    if (error) throw new Error('No pudimos consultar tus inspecciones. Revisa tu conexión.');
-    rows.push(...(data || []) as CloudInspectionRow[]);
-    if (!data || data.length < 100) break;
+  const page=async(offset:number,count=false)=>{
+    const result=await supabaseClient().from('berry_inspections').select('*',count?{count:'exact'}:{}).is('deleted_at',null).or(`author_id.eq.${actor},data->delivery->recipientIds.cs.${JSON.stringify([actor])}`).order('updated_at',{ascending:false}).order('id').range(offset,offset+99).retry(false).abortSignal(AbortSignal.timeout(12000));
+    if(result.error)throw new Error('No pudimos consultar tus inspecciones. Revisa tu conexión.');
+    return result;
+  };
+  const first=await page(0,true),rows=(first.data||[]) as CloudInspectionRow[];
+  const total=first.count;
+  if(total!==null&&total>100){
+    const chunks:CloudInspectionRow[][]=[];let nextOffset=100;
+    // Keep complete lists and global filters, with at most three reads in flight.
+    await Promise.all(Array.from({length:Math.min(3,Math.ceil(total/100)-1)},async()=>{
+      while(nextOffset<total){const offset=nextOffset;nextOffset+=100;chunks[offset/100-1]=(await page(offset)).data||[];}
+    }));
+    rows.push(...chunks.flat());
+    if(new Set(rows.map(row=>row.id)).size!==total)throw new Error('La lista de inspecciones cambió durante la consulta. Vuelve a intentarlo.');
+  }else if(total===null&&rows.length===100){
+    for(let offset=100;;offset+=100){const result=await page(offset),items=result.data||[];rows.push(...items);if(items.length<100)break;}
   }
   // The administration panel has wider read permissions. The personal workspace
   // loads only authored or assigned reports and their images.

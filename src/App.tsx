@@ -5,6 +5,7 @@ import { Avatar } from './Avatar';
 import SafetyDocuments from './SafetyDocuments';
 import { WorkspacePageHeader, WorkspaceStateFilters } from './WorkspaceUI';
 import { LoadingState } from './LoadingState';
+import { AccessLoadingState } from './AccessTransition';
 import { SendProgress } from './OperationCard';
 import { SaveButton } from './SaveButton';
 import { ContainerScroll } from './components/ui/container-scroll-animation';
@@ -55,7 +56,7 @@ import { discardCloudPending, loadCloudInspections, loadCloudInspection } from '
 type InspectionStateFilter = 'all' | 'draft' | 'pending' | 'review' | 'closed';
 const inspectionState = (item: Inspection): Exclude<InspectionStateFilter, 'all'> => !item.delivery ? 'draft' : inspectionClosed(item) ? 'closed' : needsReview(item) ? 'review' : 'pending';
 
-type CloudConnection = { actorId: string; accounts: DemoAccount[] };
+type CloudConnection = { actorId: string; accounts: DemoAccount[]; initialInspections?:Promise<Inspection[]> };
 
 const stepDescriptions = [
   ['El primer paso para un entorno más seguro.', 'Cuéntanos dónde se realizará la inspección y quiénes serán los responsables.'],
@@ -175,7 +176,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
     let active = true;
     setLoaded(false); setView(cloud ? !canCreate && !canReceive ? 'documents' : 'list' : canCreate ? 'editor' : canReceive ? 'received' : 'list'); setErrors({}); setReceivedFilter('pending');
     setProfileForm({ name: account.name, email: account.email, area: account.area, management: account.management || '', jobTitle: account.jobTitle, accountId: account.id });
-    loadInspections(cloud ? account.id : undefined).then(items => {
+    (cloud?.initialInspections||loadInspections(cloud ? account.id : undefined)).then(items => {
       if (!active) return;
       const owned = items.filter(item => item.ownerId === account.id);
       owned.filter(item => hasInspectionContent(item) || item.pendingManualSave).forEach(item => startedDraftIds.current.add(item.id));
@@ -526,7 +527,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
 
       <main id="main-content" className="main-content" ref={contentRef}>
         {storageError && view === 'editor' && <div className="notice notice-error" role="alert"><Info size={19} /><div><strong>No se pudo confirmar el guardado del borrador.</strong><p>{cloud ? 'Revisa tu conexión. Si lo editaste en otro dispositivo, abre la versión guardada antes de continuar.' : 'Comprueba el espacio y los permisos del navegador. Mantén esta pestaña abierta para conservar los datos.'}</p></div><button className="text-button" disabled={saveState === 'saving' || !!photoBusy} onClick={() => void save(draft)}>Guardar</button>{cloud && <button className="text-button" onClick={() => setModal('reload')}>Abrir versión guardada</button>}</div>}
-        {opening || !loaded && ['editor', 'list', 'received'].includes(view) ? <LoadingState label={opening || 'Consultando tus inspecciones…'} layout={opening.startsWith('Abriendo') || !opening && view === 'editor' ? 'editor' : 'inspections'}/> : view === 'documents' && cloud ? <SafetyDocuments key={account.id} actor={account.id} account={account} admin={isAdmin} onBusyChange={setBusy}/> : view === 'followup' && followUp ? <FollowUp inspection={followUp} actor={account} showCorrectionAuthor={followUpOrigin !== 'received'} onChange={updateFollowUp} onBusyChange={setBusy} onBack={() => void (followUpOrigin === 'received' ? showReceived() : showList())}/> : view === 'received' ? <>
+        {!loaded && cloud ? <AccessLoadingState onCancel={exit.leave}/> : opening || !loaded && ['editor', 'list', 'received'].includes(view) ? <LoadingState label={opening || 'Consultando tus inspecciones…'} layout={opening.startsWith('Abriendo') || !opening && view === 'editor' ? 'editor' : 'inspections'}/> : view === 'documents' && cloud ? <SafetyDocuments key={account.id} actor={account.id} account={account} admin={isAdmin} onBusyChange={setBusy}/> : view === 'followup' && followUp ? <FollowUp inspection={followUp} actor={account} showCorrectionAuthor={followUpOrigin !== 'received'} onChange={updateFollowUp} onBusyChange={setBusy} onBack={() => void (followUpOrigin === 'received' ? showReceived() : showList())}/> : view === 'received' ? <>
           <WorkspacePageHeader title="Buzón de Inspecciones" stepsInDescription eyebrow="INSPECCIONES ASIGNADAS A TI" icon={<Mail/>} stepsLabel="Qué puedes hacer en tu buzón" steps={['Consulta tus informes','Registra acciones correctivas','Adjunta evidencias','Envía tus levantamientos']}/>
           {!cloud && <div className="notice"><Info size={18}/><p>Prueba local: los informes aparecen al cambiar entre cuentas en este navegador. El estado del correo se consulta en cada informe. La sincronización de levantamientos entre dispositivos sigue pendiente.</p></div>}
           <WorkspaceStateFilters className="received-filters" label="Estado de los informes a mi cargo" value={receivedFilter} onChange={setReceivedFilter} options={inboxPriorities.map(({value,label})=>{const Icon=inboxIcons[value];return {value,label,icon:<Icon aria-hidden="true"/>,count:received.filter(item=>matchesPriority(item,value)).length};})}/>

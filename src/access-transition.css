@@ -1,0 +1,6 @@
+.access-transition-content{display:contents}
+.access-transition-overlay{position:fixed;inset:0;z-index:9000;overflow:auto;background:#f8f8f3}
+.access-transition-overlay[hidden]{display:none}
+.access-transition-overlay>.berry-loading-state{min-height:100dvh}
+.access-transition-cancel{position:absolute;right:24px;top:24px;z-index:1;font-size:12px;max-width:45%;text-align:right}
+.access-transition-error{position:absolute;left:24px;bottom:24px;right:24px;background:#fff;padding:14px;border-radius:12px}

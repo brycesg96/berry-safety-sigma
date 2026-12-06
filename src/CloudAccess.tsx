@@ -1,4 +1,3 @@
-import { ProfilePhotoPicker } from './ProfilePhotoPicker';
 import { setAvatarSession } from './profile-photos';
 import { LiquidGlassSurface } from './components/ui/liquid-glass';
 import { organizationLabel } from './organization-label';
@@ -7,6 +6,7 @@ import { WorkspaceAdminNavigation } from './WorkspaceUI';
 import { HortifrutLogo } from './HortifrutLogo';
 import { SafetyWelcome } from './SafetyWelcome';
 import { LoadingState } from './LoadingState';
+import { AccessLoadingState } from './AccessTransition';
 import type { YoSeguroModule } from './yo-seguro-functions';
 import { clearOfflineCache } from './offline-store';
 import { ProfileOrganizationFields } from './OrganizationFields';
@@ -14,7 +14,6 @@ import { organizationCatalogReady, profileOrganizationErrors } from './organizat
 import { organizationCatalogState, resetOrganizationCatalog } from './organization-catalog';
 import { refreshOrganizationCatalog } from './organization-api';
 import { useOrganizationCatalog } from './useOrganizationCatalog';
-import { CloudOrganization } from './CloudOrganizationManager';
 import { refreshLocationCatalog, resetLocationCatalog } from './location-catalog';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
@@ -25,16 +24,19 @@ import type { CloudProfile } from './cloud-account';
 import { supabaseClient } from './supabase';
 import type { ExitConfirmation } from './useExitConfirmation';
 import './cloud-account.css';
-import { InspectionDashboard } from './InspectionDashboard';
 import type { DashboardCache } from './dashboard';
-import { CloudAdministration } from './CloudAdministration';
 import type { CloudAdministrationCache } from './CloudAdministration';
 import { clearCloudRuntime } from './cloud-store';
 import { AccountSupport } from './AccountSupport';
 import { newPasswordError } from '../shared/account-rules.mjs';
-import { CloudWorkspace } from './CloudWorkspace';
 const EmergencyAdministration = lazy(() => import('./EmergencyAdministration'));
 import { supabaseFoundationStatus } from './supabase';
+
+const ProfilePhotoPicker=lazy(()=>import('./ProfilePhotoPicker').then(module=>({default:module.ProfilePhotoPicker})));
+const CloudOrganization=lazy(()=>import('./CloudOrganizationManager').then(module=>({default:module.CloudOrganization})));
+const InspectionDashboard=lazy(()=>import('./InspectionDashboard').then(module=>({default:module.InspectionDashboard})));
+const CloudAdministration=lazy(()=>import('./CloudAdministration').then(module=>({default:module.CloudAdministration})));
+const CloudWorkspace=lazy(()=>import('./CloudWorkspace').then(module=>({default:module.CloudWorkspace})));
 
 type ProfileForm = { full_name: string; area: string; job_title: string; management: string };
 const rememberedKey = 'berry-remembered-email';
@@ -83,6 +85,7 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
   const administrationCache = useRef<CloudAdministrationCache | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const generation = useRef(0);
+  const foundationRequest=useRef<ReturnType<typeof supabaseFoundationStatus>|null>(null);
   const userId = session?.user.id;
   const ownProfile = profile?.id === userId ? profile : null;
   const completingProfile = !!ownProfile?.enabled && !ownProfile.must_change_password && !passwordRecovery && ownProfile.profile_setup_required === true;
@@ -140,6 +143,8 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
     let active = true;
     const requestGeneration = generation.current;
     setProfileLoading(true); setProfileError(''); setProfile(null); setSaved(false);
+    foundationRequest.current=supabaseFoundationStatus();
+    void foundationRequest.current.catch(()=>{});
     void loadCloudProfile(userId, () => active && generation.current === requestGeneration).then(next => {
       if (!active || generation.current !== requestGeneration) return;
       if (!next.enabled || next.deleted_at) clearCloudRuntime();
@@ -158,7 +163,7 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
     let locationsEnabled = false;
     const refreshLocations = () => { if (locationsEnabled) void refreshLocationCatalog(() => active && sessionRef.current?.user.id === ownProfile?.id).catch(() => {}); };
     if (!ownProfile?.enabled || ownProfile.must_change_password) { setWorkspaceReady(false); return; }
-    void supabaseFoundationStatus().then(status => {
+    void (foundationRequest.current||supabaseFoundationStatus()).then(status => {
       if (!active) return;
       setWorkspaceReady(status.sync_ready); setWorkspaceChecked(true);
       setIdentityReady(!!status.account_identity_version);
@@ -190,6 +195,7 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
   const login = async () => {
     if (busy) return;
     setLoginError(''); setLoginNotice(''); setBusy('login');
+    void import('./CloudWorkspace').catch(()=>{});
     try {
       const { error } = await supabaseClient().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
       if (error) {
@@ -274,12 +280,11 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
   const checkingProfile = !!session && (profileLoading || !ownProfile && !profileError);
   const openingWorkspace = !!ownProfile?.enabled && !ownProfile.must_change_password && !passwordRecovery && !completingProfile && section === 'workspace' && !workspaceChecked;
   const accessLoading = !ready || checkingProfile || openingWorkspace;
-  const loadingLabel = !ready ? 'Comprobando tu sesión…' : checkingProfile ? 'Consultando tu perfil…' : 'Abriendo tus inspecciones…';
   return <div className={`cloud-account-page${welcome || !ready ? ' treasury-access-page' : ''}${signInView ? ' berry-sign-in-page' : ''}`} spellCheck={false}>
     {signInView && <SignInBackdrop/>}
     <header className="cloud-account-header"><Brand/><div className="cloud-header-actions">{onReturn && !ownProfile?.must_change_password && !passwordRecovery && <button type="button" className="cloud-return" disabled={!!busy || reportBusy} onClick={() => dirty ? setConfirmLeave('return') : onReturn()}><ArrowLeft size={17}/>Espacio de pruebas</button>}<HortifrutLogo onDark/></div></header>
     <main className={`cloud-account-main ${accessLoading ? 'berry-loading-main' : welcome ? 'treasury-access-main' : showDashboard ? 'cloud-account-dashboard-main' : showAdmin || showOrganization || showEmergency ? 'cloud-account-admin-main' : profileView ? 'cloud-account-profile-main' : ''}`}>
-      {accessLoading ? <><h1 ref={heading} tabIndex={-1} className="berry-loading-screen-heading">Tu cuenta</h1><LoadingState label={loadingLabel} layout={session ? 'inspections' : 'access'} chrome={!!session}/>{session && <button type="button" className="cloud-logout berry-loading-leave" disabled={!!busy || reportBusy} onClick={() => dirty ? setConfirmLeave('logout') : void logout()}><LogOut size={17}/>Cerrar sesión en este dispositivo</button>}</> : <>
+      {accessLoading ? <><h1 ref={heading} tabIndex={-1} className="berry-loading-screen-heading">Tu cuenta</h1><AccessLoadingState access={!ready} onCancel={session&&!busy&&!reportBusy?logout:undefined}/>{session && <button type="button" className="cloud-logout berry-loading-leave" disabled={!!busy || reportBusy} onClick={() => dirty ? setConfirmLeave('logout') : void logout()}><LogOut size={17}/>Cerrar sesión en este dispositivo</button>}</> : <>
       {welcome && <SafetyWelcome onGuestAccess={onGuestAccess} disabled={!!busy}/>}
       {(section !== 'workspace' || workspaceChecked && !workspaceReady && !workspaceError) && ownProfile?.enabled && !ownProfile.must_change_password && !passwordRecovery && ownProfile.role === 'admin' && !completingProfile && <WorkspaceAdminNavigation value={section} busy={!!busy||reportBusy} dirty={dirty} onChange={setSection}/>}
       {showEmergency ? <><Suspense fallback={<LoadingState label="Abriendo el inventario…"/>}><EmergencyAdministration key={ownProfile!.id} actor={ownProfile!} isCurrent={() => sessionRef.current?.user.id === ownProfile!.id} onBusyChange={setReportBusy}/></Suspense><button type="button" className="cloud-logout" disabled={!!busy || reportBusy} onClick={() => void logout()}><LogOut size={17}/>Cerrar sesión en este dispositivo</button></> : showOrganization ? <><CloudOrganization key={ownProfile!.id} isCurrent={() => sessionRef.current?.user.id === ownProfile!.id} onBusyChange={setReportBusy}/><button type="button" className="cloud-logout" disabled={!!busy || reportBusy} onClick={() => void logout()}><LogOut size={17}/>Cerrar sesión en este dispositivo</button></> : showDashboard ? <><InspectionDashboard actor={ownProfile!} cache={dashboardCache} isCurrent={() => sessionRef.current?.user.id === ownProfile!.id} onBusyChange={setReportBusy}/><button type="button" className="cloud-logout" disabled={!!busy || reportBusy} onClick={() => void logout()}><LogOut size={17}/>Cerrar sesión en este dispositivo</button></> : showAdmin ? <><CloudAdministration key={ownProfile!.id} actor={ownProfile!} identityReady={identityReady} cache={administrationCache} onBusyChange={setReportBusy} isCurrent={() => sessionRef.current?.user.id === ownProfile!.id} onSelfChange={next => { setProfile(next); setForm(fieldsOf(next)); if (next.role !== 'admin') { administrationCache.current = null; dashboardCache.current = null; setSection('profile'); } }}/><button type="button" className="cloud-logout" disabled={!!busy || reportBusy} onClick={() => void logout()}><LogOut size={17}/>Cerrar sesión en este dispositivo</button>{formError && <p role="alert" className="error-message cloud-message">{formError}</p>}</> : <SignInCard active={signInView} busy={!ready || profileLoading || !!busy}>
