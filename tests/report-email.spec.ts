@@ -49,7 +49,7 @@ test('envío sin claves adjunta Excel, responsables y CC de jefes y conserva el 
  await expect(dialog.getByRole('textbox')).toHaveCount(0);
  await dialog.getByRole('button',{name:'Enviar informe por correo',exact:true}).click();
  await expect.poll(() => captured?.inspection?.area).toBeTruthy();
- await expect(page.getByRole('heading',{name:captured.inspection.area,exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:captured.inspection.area.replace(/^Fundo – /, ''),exact:true})).toBeVisible();
  expect(captured.inspection.responsibles).toEqual([{name:'Bryan',email:'bcespedes@hortifrut.com'},{name:captured.inspection.inspector.name,email:'bryx.96@gmail.com'}]);
  expect(captured.inspection.cc).toEqual(['jefe@example.com','gerente@example.com']);
  expect(captured.inspection.inspectors).toEqual([captured.inspection.inspector,{name:'Ana Torres',email:'ana@example.com'},{name:'José Rojas',email:'jose@example.com'}]);
@@ -62,7 +62,7 @@ test('envío sin claves adjunta Excel, responsables y CC de jefes y conserva el 
  expect(await readFile((await download.path())!)).toEqual(Buffer.from(captured.attachment.contentBase64,'base64'));
  expect(await page.evaluate(()=>JSON.stringify(sessionStorage))).not.toContain('berry-mail-session');
  await page.reload();await page.getByRole('button',{name:'Mis inspecciones',exact:true}).click();await page.getByRole('button',{name:'Revisar informe',exact:true}).click();
- await expect(page.getByRole('heading',{name:captured.inspection.area,exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:captured.inspection.area.replace(/^Fundo – /, ''),exact:true})).toBeVisible();
  const receipt=await page.evaluate(async()=>{
   const {loadInspections}=await import('/src/model.ts');
   return (await loadInspections()).find(d=>d.delivery)?.emailDelivery;

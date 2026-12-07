@@ -143,12 +143,12 @@ test('móvil: menú, borradores, búsqueda y eliminación', async ({ page }) => 
   await page.getByRole('button', { name: 'Continuar', exact: true }).click();
   await expect(page.getByLabel('Área e instalación inspeccionada')).toContainText(inspectedArea.replace(/^Fundo – /, ''));
   await saveAndOpenList(page);
-  await page.getByRole('button', { name: `Eliminar inspección ${inspectedArea}`, exact: true }).click();
+  await page.getByRole('button', { name: `Eliminar inspección ${inspectedArea.replace(/^Fundo – /, '')}`, exact: true }).click();
   await page.getByRole('button', { name: 'Conservar inspección' }).click();
   await expect(page.locator('.inspection-list-row')).toHaveCount(1);
-  await page.getByRole('button', { name: `Eliminar inspección ${inspectedArea}`, exact: true }).click();
+  await page.getByRole('button', { name: `Eliminar inspección ${inspectedArea.replace(/^Fundo – /, '')}`, exact: true }).click();
   await page.getByRole('button', { name: 'Eliminar', exact: true }).click();
-  await expect(page.locator('.inspection-list-info').getByText(inspectedArea, { exact: true })).toHaveCount(0);
+  await expect(page.locator('.inspection-list-info').getByText(inspectedArea.replace(/^Fundo – /, ''), { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
