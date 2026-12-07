@@ -39,9 +39,10 @@ for (const width of [1366, 768, 390]) test(`PDF cuadrado con icono, flecha y ani
   const icon = button.locator('.excel-morph-content > svg');
   const excelIcon = excel.locator('.excel-morph-content > svg');
   await expect(icon).toHaveAttribute('viewBox', '0 0 32 32');
-  const [pdfBox, excelBox] = await Promise.all([icon.boundingBox(), excelIcon.boundingBox()]);
-  expect(pdfBox?.width).toBe(54);
-  expect(pdfBox?.height).toBe(excelBox?.height);
+  for (const graphic of [icon, excelIcon]) {
+    await expect(graphic).toHaveCSS('width', '54px');
+    await expect(graphic).toHaveCSS('height', '54px');
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('.followup-heading').screenshot({ path: test.info().outputPath(`pdf-excel-${width}.png`) });
   const top = await page.locator('.followup-context').evaluate(node => (node as HTMLElement).offsetTop);
