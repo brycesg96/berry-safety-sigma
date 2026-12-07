@@ -221,7 +221,7 @@ test('private drafts resume on another device and full approval replaces the ini
   state.failSave=true;await other.getByRole('button',{name:'Enviar informe por correo',exact:true}).click();
   await expect(other.getByRole('dialog').getByRole('alert')).toContainText('No se pudo confirmar el guardado');expect(state.sends).toBe(0);expect(row.code).toBeUndefined();
   state.failSave=false;await other.getByRole('button',{name:'Enviar informe por correo',exact:true}).click();
-  await expect(other.getByRole('heading',{name:'Fundo – Armonía II – Taller nube',exact:true})).toBeVisible();await expect(other.locator('.followup-heading')).toContainText('IH-2026-001');expect(state.sends).toBe(1);
+  await expect(other.getByRole('heading',{name:'Armonía II – Taller nube',exact:true})).toBeVisible();await expect(other.locator('.followup-heading')).toContainText('IH-2026-001');expect(state.sends).toBe(1);
   await other.waitForFunction(()=>window.scrollY===0);
   await other.screenshot({path:'/tmp/berry-cloud-report.png',fullPage:true,animations:'disabled'});
   const downloadPromise=other.waitForEvent('download');await other.getByRole('button',{name:'Descargar Excel',exact:true}).click();const download=await downloadPromise;

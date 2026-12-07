@@ -1,3 +1,5 @@
+import { ExcelDownloadButton } from './ExcelDownloadButton';
+import { inspectionLocationLabel } from './inspection-location';
 import { DatePicker } from './components/ui/apple-calendar-picker';
 import { createPortal } from 'react-dom';
 import { AccountDirectory } from './AccountDirectory';
@@ -65,16 +67,21 @@ export function FollowUp({ inspection, actor, onChange, onBack, readOnly = false
   };
   useEffect(() => { onBusyChange?.(busy || finalizing); }, [busy, finalizing, onBusyChange]);
   async function download(format: 'excel' | 'pdf') {
-    if (hasPendingChanges()) { setError(unsavedMessage); return; }
+    if (hasPendingChanges()) { setError(unsavedMessage); return false; }
     setBusy(true); setError('');
-    try { await (format === 'pdf' ? exportPdf(inspection) : exportExcel(inspection, { readOnly })); }
-    catch { setError(`No se pudo descargar el ${format === 'pdf' ? 'PDF' : 'Excel'}. Vuelve a intentarlo.`); }
+    try {
+      // Let the real pending state paint before workbook processing begins.
+      await new Promise<void>(resolve => { const fallback = setTimeout(resolve, 80); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(fallback); resolve(); })); });
+      await (format === 'pdf' ? exportPdf(inspection) : exportExcel(inspection, { readOnly }));
+      return true;
+    }
+    catch { setError(`No se pudo descargar el ${format === 'pdf' ? 'PDF' : 'Excel'}. Vuelve a intentarlo.`); return false; }
     finally { setBusy(false); }
   }
   if (!owner && !recipient && !(readOnly && actor.role === 'admin')) return <p role="alert">No tienes esta inspección asignada.</p>;
   return <>
     <button className="button button-back" disabled={busy || finalizing || externalBusy} onClick={() => { if (hasPendingChanges()) setError(unsavedMessage); else onBack(); }}><ArrowLeft size={17}/>Volver</button>
-    <div className="page-heading followup-heading"><div><div className="eyebrow">SEGUIMIENTO DE HALLAZGOS</div><h1>{inspection.area}</h1><p>{owner ? workflowLabel(inspection) : inboxWorkflowLabel(inspection)} · {confirmedInspectionCode(inspection) || 'Número de registro definitivo pendiente'} · {formatDate(inspection.date)}</p></div><div className="followup-downloads">{onArchiveRetry && <button type="button" className="button button-primary" disabled={busy || externalBusy} onClick={onArchiveRetry}><RefreshCw size={16}/>Completar actualización del Excel</button>}{onEdit && !closed && !inspection.archiveEditOperation && <button type="button" className="button button-primary" disabled={busy || externalBusy} onClick={() => { if (hasPendingChanges()) setError(unsavedMessage); else onEdit?.(); }}><Pencil size={16}/>Editar inspección</button>}<button className="button button-outline" disabled={busy || externalBusy} onClick={() => void download('excel')}><Download size={16}/>Descargar Excel</button>{closed && <button className="button button-outline" disabled={busy || externalBusy} onClick={() => void download('pdf')}><Download size={16}/>Descargar PDF</button>}</div></div>
+    <div className="page-heading followup-heading"><div><div className="eyebrow">SEGUIMIENTO DE HALLAZGOS</div><h1>{inspectionLocationLabel(inspection)}</h1><p>{owner ? workflowLabel(inspection) : inboxWorkflowLabel(inspection)} · {confirmedInspectionCode(inspection) || 'Número de registro definitivo pendiente'} · {formatDate(inspection.date)}</p></div><div className="followup-downloads">{onArchiveRetry && <button type="button" className="button button-primary" disabled={busy || externalBusy} onClick={onArchiveRetry}><RefreshCw size={16}/>Completar actualización del Excel</button>}{onEdit && !closed && !inspection.archiveEditOperation && <button type="button" className="button button-primary" disabled={busy || externalBusy} onClick={() => { if (hasPendingChanges()) setError(unsavedMessage); else onEdit?.(); }}><Pencil size={16}/>Editar inspección</button>}<ExcelDownloadButton key={inspection.id} variant="tile" disabled={busy || finalizing || externalBusy} onDownload={() => download('excel')}/>{closed && <button className="button button-outline" disabled={busy || externalBusy} onClick={() => void download('pdf')}><Download size={16}/>Descargar PDF</button>}</div></div>
 
     {reviewer && inspection.storage === 'cloud' && inspection.emailDelivery?.state !== 'accepted' && <button type="button" className="button button-outline" onClick={() => setMailOpen(true)}>Comprobar envío por correo</button>}
     <FollowUpSummary inspection={inspection} actorId={actor.id}/>

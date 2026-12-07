@@ -126,7 +126,7 @@ test('administrador corrige un informe abierto con número de registro y autor i
  expect(state.rows[0].data.area).toBe('Maquinaria - Armonía 2');expect(state.rows[0].data.responsibles[0].personId).toBe(actor);
  expect(state.paths.filter(p=>p.endsWith('berry_prepare_admin_edit'))).toHaveLength(1);
  state.failEdit=false;await editor.getByRole('button',{name:'Reintentar guardado',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Fundo – Armonía II – Taller de Maquinaria',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Armonía II – Taller de Maquinaria',exact:true})).toBeVisible();
  expect(state.editCalls).toBe(2);expect(state.paths.filter(p=>p.endsWith('berry_prepare_admin_edit'))).toHaveLength(1);
  expect(state.rows[0].code).toBe('IH-2026-001');expect(state.rows[0].author_id).toBe(other);expect(state.rows[0].data.inspector).toBe('Ana Torres');expect(state.rows[0].data.responsibles[0].name).toBe('Nueva Responsable');
  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar Excel',exact:true}).click();const book=new ExcelJS.Workbook();await book.xlsx.readFile((await (await download).path())!);const sheet=book.worksheets[0];expect(sheet.getCell('B5').text).toBe('IH-2026-001');expect(sheet.getCell('B11').text).toContain('Fundo – Armonía II – Taller de Maquinaria');

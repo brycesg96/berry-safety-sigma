@@ -10,6 +10,16 @@ export const locationText = (value: InspectionLocation) => {
 };
 // Display from the inspection zone; keep the full location in storage and reports.
 export const locationDisplayText = (value: InspectionLocation) => locationText({ ...value, site: '', textOrder: 'site-zone-area' });
+/** Consistent inspection labels, including historical records with only a flat address. */
+export function inspectionLocationLabel(value: { area: string; areaLocation?: InspectionLocation }): string {
+  if (value.areaLocation?.zone?.trim()) return locationDisplayText(value.areaLocation);
+  const text = value.area.trim();
+  const parts = text.split(/\s+[–—-]\s+/);
+  if (parts.length < 2) return text;
+  const sites = [...Object.keys(INSPECTION_LOCATIONS), ...locationCatalogState().nodes.filter(node => node.kind === 'site').map(node => node.name)];
+  const normalize = (name: string) => name.trim().toLocaleLowerCase('es');
+  return sites.some(site => normalize(site) === normalize(parts[0])) ? parts.slice(1).join(' – ') : text;
+}
 export function locationErrors(value: InspectionLocation, historical = false): Record<string, string> {
   const errors: Record<string, string> = !historical && ('management' in value || 'department' in value) ? organizationErrors(value.management || '', value.department || '') : {};
   if (value.source === 'catalog') {

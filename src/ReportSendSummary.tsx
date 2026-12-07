@@ -3,14 +3,14 @@ import { CalendarDays, ChevronDown, MapPin } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { ExcelIcon } from './ExcelIcon';
 import { confirmedInspectionCode } from './inspection-code';
-import { locationDisplayText } from './inspection-location';
+import { inspectionLocationLabel } from './inspection-location';
 import { formatDate } from './model';
 import type { Inspection } from './model';
 import './report-send.css';
 
 export function ReportSendSummary({ inspection, copies }: { inspection: Inspection; copies: string[] }) {
   const headingId = useId(), code = confirmedInspectionCode(inspection);
-  const area = inspection.areaLocation ? locationDisplayText(inspection.areaLocation) : inspection.area;
+  const area = inspectionLocationLabel(inspection);
   const count = inspection.observations.length;
   return <div className="report-send-summary">
     <section className="report-send-document" aria-label="Informe adjunto">
