@@ -60,7 +60,7 @@ test('recorrido completo con evidencia, persistencia y un Excel válido', async 
   await expect(page.getByRole('heading', { name: 'REVISIÓN FINAL' })).toBeVisible();
   await expect(page.getByText('Ana Torres', { exact: true })).toBeVisible();
   const actions = page.locator('.final-inspection-actions');
-  await expect(actions.getByText('Copia del borrador', { exact: true })).toBeVisible();
+  await expect(actions.getByText('Copia del borrador', { exact: true })).toHaveCount(0);
   await expect(actions.getByRole('button', { name: 'Descargar Excel', exact: true })).toHaveText('');
   await expect(actions.getByRole('button', { name: 'Enviar inspección', exact: true })).toHaveClass(/button-primary/);
   await expect(page.getByRole('button', { name: 'Enviar inspección', exact: true })).toHaveCount(1);

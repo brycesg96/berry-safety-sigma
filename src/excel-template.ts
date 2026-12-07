@@ -52,19 +52,46 @@ function inlineText(sheet: XMLDocument, cell: Element, value: string) {
   cell.setAttribute('t', 'inlineStr'); // User text is never a formula.
 }
 
-/** Clean downloads of legacy finals without changing their stored archive or other workbook parts. */
-export async function publicStoredExcel(bytes: Uint8Array, inspection: Inspection): Promise<Uint8Array> {
+function headerInspectors(inspection: Inspection): Responsible[] {
+  return inspectionPeople(inspection).map(person => ({ ...person,
+    jobTitle: inspection.registrationDetails?.[person.id]?.jobTitle ?? ('jobTitle' in person ? person.jobTitle : undefined),
+  }));
+}
+
+/** Refresh download presentation and clean final actions without changing the stored archive. */
+export async function publicStoredExcel(bytes: Uint8Array, inspection: Inspection, normalizeActions = true): Promise<Uint8Array> {
   const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
   const path = 'xl/worksheets/sheet1.xml', part = zip.file(path);
   if (!part) throw new Error('El Excel guardado está incompleto.');
   const sheet = parse(await part.async('string'));
   const cells = new Map(elements(sheet, S, 'c').map(cell => [cell.getAttribute('r'), cell]));
   let changed = false;
-  for (const [index, observation] of inspection.observations.entries()) {
+  for (const [index, observation] of (normalizeActions ? inspection.observations : []).entries()) {
     const cell = cells.get(`F${20 + index}`);
     if (!cell) throw new Error('Falta una medida correctiva en el Excel guardado.');
     if (cell.getAttribute('t') === 'inlineStr' && elements(cell, S, 't').map(text => text.textContent || '').join('') === observation.correctiveAction) continue;
     inlineText(sheet, cell, observation.correctiveAction); changed = true;
+  }
+  const stylePath = 'xl/styles.xml', stylePart = zip.file(stylePath);
+  if (!stylePart) throw new Error('Faltan los estilos del Excel guardado.');
+  const styles = parse(await stylePart.async('string'));
+  const inspectors = headerInspectors(inspection);
+  const header = cells.get('J11');
+  const expected = inspectors.map(person => person.name.trim() + (person.jobTitle?.trim() ? `\n${organizationLabel(person.jobTitle)}` : '')).join('\n');
+  const fontSize = (reference: string) => {
+    const cell = cells.get(reference), format = elements(first(styles, S, 'cellXfs'), S, 'xf')[Number(cell?.getAttribute('s') || 0)];
+    const font = elements(first(styles, S, 'fonts'), S, 'font')[Number(format?.getAttribute('fontId') || 0)];
+    return font ? Number(elements(font, S, 'sz')[0]?.getAttribute('val')) : 0;
+  };
+  const needsPresentation = !header || !elements(header, S, 'r').length || elements(header, S, 't').map(value => value.textContent || '').join('') !== expected ||
+    inspection.observations.some((_, index) => fontSize(`A${20 + index}`) !== 14 || fontSize(`F${20 + index}`) !== 14);
+  if (needsPresentation) {
+    const load = async (name: string) => { const entry = zip.file(name); if (!entry) throw new Error('El Excel guardado está incompleto.'); return parse(await entry.async('string')); };
+    const [drawing, relations, types] = await Promise.all(['xl/drawings/drawing1.xml', 'xl/drawings/_rels/drawing1.xml.rels', '[Content_Types].xml'].map(load));
+    const form = new InspectionForm(zip, sheet, drawing, relations, types, styles);
+    form.presentation(inspection);
+    zip.file(stylePath, new XMLSerializer().serializeToString(styles), { date: stylePart.date, createFolders: false });
+    changed = true;
   }
   if (!changed) return bytes;
   zip.file(path, new XMLSerializer().serializeToString(sheet), { date: part.date, createFolders: false });
@@ -76,6 +103,7 @@ class InspectionForm {
   readonly widths: number[];
   private readonly cells = new Map<string, Element>();
   private readonly adaptedStyles = new Map<string, string>();
+  private readonly adaptedFonts = new Map<string, string>();
   private pictureId: number;
 
   constructor(readonly zip: JSZip, readonly sheet: XMLDocument, readonly drawing: XMLDocument,
@@ -172,6 +200,55 @@ class InspectionForm {
     });
     cell.replaceChildren(content); cell.setAttribute('t', 'inlineStr');
     this.wrap(reference);
+  }
+
+  private fontSize(reference: string, size: number) {
+    const cell = this.cells.get(reference);
+    if (!cell) throw new Error(`No se encontró la celda ${reference} del informe.`);
+    const formats = first(this.styles, S, 'cellXfs'), original = cell.getAttribute('s') || '0', key = `font:${original}:${size}`;
+    let style = this.adaptedStyles.get(key);
+    if (!style) {
+      const copy = elements(formats, S, 'xf')[Number(original)].cloneNode(true) as Element;
+      const fonts = first(this.styles, S, 'fonts'), fontKey = `${copy.getAttribute('fontId') || '0'}:${size}`;
+      let fontId = this.adaptedFonts.get(fontKey);
+      if (!fontId) {
+        const font = elements(fonts, S, 'font')[Number(copy.getAttribute('fontId') || 0)].cloneNode(true) as Element;
+        const pointSize = elements(font, S, 'sz')[0] || font.appendChild(node(this.styles, S, 'sz'));
+        pointSize.setAttribute('val', String(size)); fontId = String(fonts.children.length);
+        fonts.appendChild(font); fonts.setAttribute('count', String(fonts.children.length)); this.adaptedFonts.set(fontKey, fontId);
+      }
+      copy.setAttribute('fontId', fontId); copy.setAttribute('applyFont', '1');
+      const alignment = elements(copy, S, 'alignment')[0] || copy.appendChild(node(this.styles, S, 'alignment'));
+      alignment.setAttribute('wrapText', '1'); alignment.setAttribute('shrinkToFit', '0'); copy.setAttribute('applyAlignment', '1');
+      style = String(formats.children.length); formats.appendChild(copy); formats.setAttribute('count', String(formats.children.length));
+      this.adaptedStyles.set(key, style);
+    }
+    cell.setAttribute('s', style);
+  }
+
+  presentation(inspection: Inspection) {
+    const inspectors = headerInspectors(inspection); this.people('J11', inspectors);
+    const width = this.widths.slice(9, 12).reduce((sum, value) => sum + value, 0) - 14;
+    const context = document.createElement('canvas').getContext('2d');
+    const lines = (text: string, size: number, bold: boolean) => {
+      if (context) context.font = `${bold ? 'bold ' : ''}${size * 96 / 72}px Arial`;
+      const measure = (value: string) => context?.measureText(value).width ?? value.length * size * .75;
+      let count = 1, line = '';
+      for (const word of text.split(/\s+/)) {
+        const next = line ? `${line} ${word}` : word;
+        if (line && measure(next) > width) { count++; line = word; } else line = next;
+      }
+      return count + Math.max(0, Math.ceil(measure(line) / width) - 1);
+    };
+    const height = inspectors.reduce((sum, person) => sum + lines(person.name, 14, true) * 18 + (person.jobTitle?.trim() ? lines(organizationLabel(person.jobTitle), 11, false) * 14 : 0), 8);
+    const row = elements(this.data, S, 'row').find(value => value.getAttribute('r') === '11')!;
+    if (height > Number(row.getAttribute('ht') || 15)) { row.setAttribute('ht', String(Math.min(409, height))); row.setAttribute('customHeight', '1'); }
+    for (let index = 0; index < Math.max(5, inspection.observations.length); index++) {
+      for (const column of ['A', 'F']) {
+        const reference = `${column}${20 + index}`;
+        if (index < inspection.observations.length || this.cells.has(reference)) this.fontSize(reference, 14);
+      }
+    }
   }
 
   wrap(reference: string) {
@@ -321,7 +398,7 @@ export async function fillInspectionTemplate(d: Inspection): Promise<Uint8Array>
   if (separatedResponsibles) form.people('G11', d.responsibles.slice(0, 1));
   else form.text('G11', d.responsibles.map(p => p.name).join('\n'));
   const people = registrationPeople(d);
-  form.text('J11', inspectionPeople(d).map(p => p.name).join('\n'));
+  form.presentation(d);
   form.text('A14', formatInspectionTime(d.inspectionTime, d.inspectionPeriod));
   form.text('D14', d.type === 'Planeada' ? 'X' : '');
   form.text('F14', d.type === 'No planeada' ? 'X' : '');

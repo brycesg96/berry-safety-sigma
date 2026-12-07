@@ -1,0 +1,12 @@
+.excel-download-slot{--excel-compact-size:50px;display:inline-grid;justify-items:center;align-items:stretch;flex:0 0 84px;min-width:0;width:84px;min-height:50px}
+.final-inspection-buttons .excel-morph-button{width:100%;min-width:0;padding:8px;border-radius:12px;overflow:hidden;color:#244b38;background:#fff;border:1px solid #bdcbb6;box-shadow:none;transition:width .42s cubic-bezier(.34,1.56,.64,1),border-radius .38s ease,background-color .3s ease,color .3s ease,border-color .3s ease}
+.final-inspection-buttons .excel-morph-button[data-download-phase=pending]{width:min(100%,var(--excel-compact-size));padding:8px;border-radius:999px;color:#244b38;background:#edf4e8;border-color:#c5d7b9;opacity:1;cursor:progress}
+.final-inspection-buttons .excel-morph-button[data-download-phase=success]{width:min(100%,calc(var(--excel-compact-size) + 16px));padding:8px;border-radius:999px;background:#244b38;border-color:#244b38;color:#fff;opacity:1}
+.excel-morph-content{display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:none;animation:excel-content-in .2s ease-out both}
+.excel-morph-spinner{animation:excel-download-spin .8s linear infinite}
+.excel-morph-check path{stroke-dasharray:1;stroke-dashoffset:0;animation:excel-check-draw .32s .08s ease-out both}
+.excel-morph-button:focus-visible{outline:3px solid #8bab73;outline-offset:3px}
+@keyframes excel-content-in{from{opacity:0;transform:translateY(3px) scale(.85)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes excel-download-spin{to{transform:rotate(360deg)}}
+@keyframes excel-check-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.final-inspection-buttons .excel-morph-button{transition:none}.excel-morph-content,.excel-morph-spinner,.excel-morph-check path{animation:none}}

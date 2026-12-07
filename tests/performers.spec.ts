@@ -180,7 +180,8 @@ test('cada autor aparece en ambas listas; cuatro inspectores y cuatro firmantes 
   await page.getByRole('button',{name:'Continuar',exact:true}).click();
   const event=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar Excel',exact:true}).click();
   const book=new ExcelJS.Workbook();await book.xlsx.readFile((await (await event).path())!);const sheet=book.getWorksheet('V.01')!;
-  expect(sheet.getCell('J11').value).toBe('Carla Rivera\nJosé Rojas\nMarta Díaz');
+  const header = sheet.getCell('J11').value as ExcelJS.CellRichTextValue;
+  expect(header.richText.filter(run => run.font?.bold).map(run => run.text.trim())).toEqual(['Carla Rivera','José Rojas','Marta Díaz']);
   expect(sheet.getCell('A34').value).toBe('Nombre: Carla Rivera');expect(sheet.getCell('A35').value).toBe('Nombre: Ana Torres');expect(sheet.getCell('A37').value).toBe('Nombre: Marta Díaz');
   expect(sheet.getRow(37).height).toBeCloseTo(105.3,3);expect(sheet.getCell('J37').isMerged).toBe(true);expect(sheet.pageSetup.printArea).toBe('A1:L37');
   expect(sheet.getImages().some(image=>image.range.tl.nativeRow===36 && image.range.ext!.height>60)).toBe(true);

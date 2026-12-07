@@ -33,7 +33,7 @@ async function build(page: Page, count: number, type = 'Planeada') {
     draft.delivery = { sentAt: '2026-11-06T15:00:00Z', revision: 1, recipientIds: ['test-responsible'], corrections: { [`observation-${count - 1}`]: { actorId: 'test-responsible', responsibleName: 'Responsable que levantó el hallazgo', action: 'Corrección realizada.', date: '2026-11-18', photos: Array.from({ length: 8 }, (_, i) => photo(i + 8)), state: 'Ejecutado', proposedState: 'Ejecutado', decision: 'approved', note: 'Comentario privado del revisor.' } } };
     const file = await buildExcel(draft);
     let binary = ''; for (let i = 0; i < file.bytes.length; i += 32768) binary += String.fromCharCode(...file.bytes.subarray(i, i + 32768));
-    return { name: file.name, base64: btoa(binary) };
+    return { name: file.name, base64: btoa(binary), inspection: draft };
   }, { count, type });
 }
 
@@ -48,11 +48,16 @@ for (const count of [1, 5, 7]) test(`plantilla original con ${count} observacion
   expect(form.getCell('A11').value).toBe('Taller de maquinaria');
   expect(form.getCell('D11').value).toBe('06/11/2026');
   expect(form.getCell('G11').value).toBe('Responsable de ejemplo');
-  expect(form.getCell('J11').value).toBe('Inspectora de ejemplo\nSegunda inspectora\nTercer inspector');
+  const header = form.getCell('J11').value as ExcelJS.CellRichTextValue;
+  expect(header.richText.map(run => run.text)).toEqual(['Inspectora de ejemplo', '\nSupervisora SST', '\nSegunda inspectora', '\nInspectora', '\nTercer inspector', '\nInspector']);
+  expect(header.richText[0].font).toMatchObject({ size: 14, bold: true });
+  expect(header.richText[1].font).toMatchObject({ size: 11 });
+  expect(form.getRow(11).height).toBeGreaterThanOrEqual(96);
   expect(form.getCell('D14').value).toBe('X'); expect(form.getCell('F14').value).toBeNull();
   for (let i = 0; i < count; i++) {
     expect(form.getCell(`A${20 + i}`).value).toContain(`Hallazgo de ejemplo ${i + 1}:`);
     expect(form.getCell(`F${20 + i}`).value).toBe(`Acción a tomar ${i + 1}: corregir y verificar.`);
+    for (const column of ['A','F']) { expect(form.getCell(`${column}${20 + i}`).font.size).toBe(14); expect(form.getCell(`${column}${20 + i}`).alignment.wrapText).toBe(true); expect(form.getCell(`${column}${20 + i}`).alignment.shrinkToFit).toBe(false); }
     expect(form.getCell(`E${20 + i}`).value).toBe(['Alto', 'Medio', 'Bajo'][i % 3]);
     expect(form.getCell(`E${20 + i}`).dataValidation).toMatchObject({ type: 'list', formulae: ['"Bajo,Medio,Alto"'] });
   }
@@ -81,7 +86,7 @@ for (const count of [1, 5, 7]) test(`plantilla original con ${count} observacion
   for (const row of [34,35,36]) expect(form.getRow(row + extra).height).toBeCloseTo(base.getRow(row).height! * 3, 3);
   const signatureImage = form.getImages().find(image => image.range.tl.nativeRow === 33 + extra)!;
   expect(signatureImage.range.ext!.height).toBeGreaterThan(35);
-  for (let row = 1; row <= 24; row++) expect(form.getRow(row).height).toBe(base.getRow(row).height);
+  for (let row = 1; row <= 24; row++) if (row !== 11) expect(form.getRow(row).height).toBe(base.getRow(row).height);
   expect(form.pageSetup).toEqual({ ...base.pageSetup, printArea: `A1:L${36 + extra}` });
   expect(form.model.merges).toContain(`A${26 + extra}:L${27 + extra}`);
   const zip = await JSZip.loadAsync(bytes), template = await JSZip.loadAsync(await readFile('public/templates/inspection.xlsx'));
@@ -134,4 +139,35 @@ test('tipos de inspección no dejan marcas del ejemplo y GIF conserva transparen
     return { type: signature.data.slice(0, 22), alpha: context.getImageData(0, 0, 1, 1).data[3] };
   });
   expect(alpha.type).toBe('data:image/png;base64,'); expect(alpha.alpha).toBe(0);
+});
+
+test('la descarga de un Excel anterior actualiza la presentación sin modificar el archivo archivado',async({page})=>{
+ const generated=await build(page,1),zip=await JSZip.loadAsync(Buffer.from(generated.base64,'base64'));
+ const path='xl/worksheets/sheet1.xml',template=await JSZip.loadAsync(await readFile('public/templates/inspection.xlsx'));
+ const originalSheet=await template.file(path)!.async('string');let sheet=await zip.file(path)!.async('string');
+ for(const reference of ['A20','F20']){
+  const tag=originalSheet.match(new RegExp(`<c\\b[^>]*\\br="${reference}"[^>]*>`))![0];
+  const style=tag.match(/\bs="(\d+)"/)![1];
+  sheet=sheet.replace(new RegExp(`<c\\b[^>]*\\br="${reference}"[^>]*>`),value=>value.replace(/\bs="\d+"/,`s="${style}"`));
+ }
+ sheet=sheet.replace(/<c\b[^>]*\br="J11"[^>]*>[\s\S]*?<\/c>/,'<c r="J11" t="inlineStr"><is><t>Inspectora de ejemplo\nSegunda inspectora\nTercer inspector</t></is></c>');
+ sheet=sheet.replace(/<c\b[^>]*\br="F20"[^>]*>[\s\S]*?<\/c>/,value=>value.replace(/<is>[\s\S]*?<\/is>/,'<is><t>Acción emitida originalmente.</t></is>'));
+ zip.file(path,sheet);const legacy=(await zip.generateAsync({type:'nodebuffer'})).toString('base64');
+ const result=await page.evaluate(async({legacy,inspection})=>{
+  const {publicStoredExcel}=await import('/src/excel-template.ts');
+  const input=Uint8Array.from(atob(legacy),value=>value.charCodeAt(0));
+  const encode=(value:Uint8Array)=>{let binary='';for(let at=0;at<value.length;at+=32768)binary+=String.fromCharCode(...value.subarray(at,at+32768));return btoa(binary);};
+  const copy=await publicStoredExcel(input,inspection,false);
+  const final=await publicStoredExcel(copy,inspection);
+  const repeated=await publicStoredExcel(final,inspection);
+  return{copy:encode(copy),final:encode(final),inputUnchanged:encode(input)===legacy,idempotent:repeated===final};
+ },{legacy,inspection:generated.inspection});
+ expect(result.inputUnchanged).toBe(true);expect(result.idempotent).toBe(true);
+ const book=new ExcelJS.Workbook();await book.xlsx.load(Buffer.from(result.copy,'base64') as any);const form=book.getWorksheet('V.01')!;
+ expect(form.getCell('A20').font.size).toBe(14);expect(form.getCell('F20').font.size).toBe(14);
+ expect(form.getCell('F20').value).toBe('Acción emitida originalmente.');
+ expect((form.getCell('J11').value as ExcelJS.CellRichTextValue).richText[1].text).toBe('\nSupervisora SST');
+ await book.xlsx.load(Buffer.from(result.final,'base64') as any);expect(book.getWorksheet('V.01')!.getCell('F20').value).toBe(generated.inspection.observations[0].correctiveAction);
+ const upgraded=await JSZip.loadAsync(Buffer.from(result.copy,'base64'));
+ for(const name of Object.keys(zip.files).filter(name=>!zip.files[name].dir&&name!==path&&name!=='xl/styles.xml'))expect(await upgraded.file(name)!.async('nodebuffer')).toEqual(await zip.file(name)!.async('nodebuffer'));
 });

@@ -16,7 +16,7 @@ for (const width of [1366, 768, 390, 320]) test(`descarga secundaria y envío pr
   const send = page.getByRole('button', { name: 'Enviar inspección', exact: true });
   await expect(download).toHaveText(''); await expect(download.locator('svg')).toHaveCount(2);
   await expect(send).toHaveCount(1); await expect(send).toHaveClass(/button-primary/);
-  await expect(actions).toContainText('Copia del borrador'); await expect(actions.locator('strong,p')).toHaveCount(0);
+  await expect(actions.getByText('Copia del borrador',{exact:true})).toHaveCount(0); await expect(actions.locator('strong,p')).toHaveCount(0);
   const first = (await download.boundingBox())!, second = (await send.boundingBox())!;
   expect(Math.abs(first.y - second.y)).toBeLessThan(1); expect(first.x + first.width).toBeLessThan(second.x);
   for (const box of [first, second]) { expect(box.height).toBeGreaterThanOrEqual(44); expect(box.x + box.width).toBeLessThanOrEqual(width); }

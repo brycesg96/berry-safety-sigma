@@ -1,4 +1,5 @@
-import { ExcelIcon } from './ExcelIcon';
+import { ExcelDownloadButton } from './ExcelDownloadButton';
+import { InspectionSendButton } from './InspectionSendButton';
 import { locationDisplayText } from './inspection-location';
 import { DatePicker } from './components/ui/apple-calendar-picker';
 import { Avatar } from './Avatar';
@@ -24,7 +25,7 @@ import { hasPendingChanges, inspectionEditKey, unsavedMessage, usePendingChanges
 import { useNextRegistration } from './useNextRegistration';
 import { patchInspectionField } from './model';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Building2, CalendarDays, CalendarX2, Camera, Clock3, Check, ChevronRight, CircleCheck, ClipboardCheck, ClipboardList, Download, FileCheck2, FileText, HelpCircle, ImagePlus, Inbox, Info, LayoutGrid, Leaf, LoaderCircle, LockKeyhole, LogOut, Mail, Menu, MoreHorizontal, Pencil, Plus, Search, Send, ShieldCheck, Settings2, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Building2, CalendarDays, CalendarX2, Camera, Clock3, Check, ChevronRight, CircleCheck, ClipboardCheck, ClipboardList, FileCheck2, FileText, HelpCircle, ImagePlus, Inbox, Info, LayoutGrid, Leaf, LoaderCircle, LockKeyhole, LogOut, Mail, Menu, MoreHorizontal, Pencil, Plus, Search, Send, ShieldCheck, Settings2, Sparkles, Trash2, X } from 'lucide-react';
 import { Badge, Brand, Field, Modal, Stepper } from './components';
 import { PhotoViewer } from './PhotoViewer';
 import { ObservationSummary } from './ObservationSummary';
@@ -121,6 +122,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
   usePendingChanges(draftDirty || saveState === 'saving');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sendOpening, setSendOpening] = useState(false);
   const [opening, setOpening] = useState('');
   const openingRequest = useRef(false);
   const [localSendStage, setLocalSendStage] = useState<number | null>(null);
@@ -451,16 +453,23 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
     finally { setPhotoBusy(null); }
   };
   const download = async () => {
+    if (busy) return false;
     for (const step of [0, 1, 3]) {
       const found = validateStep(draft, step);
-      if (Object.keys(found).length) { setErrors(found); patch('step', step); setModal(null); setToast('Completa los datos pendientes antes de generar el informe.'); top(); return; }
+      if (Object.keys(found).length) { setErrors(found); patch('step', step); setModal(null); setToast('Completa los datos pendientes antes de generar el informe.'); top(); return false; }
     }
     setBusy(true);
     try {
+      // Show download feedback before workbook generation, including cached modules.
+      await new Promise<void>(resolve => {
+        const fallback = setTimeout(resolve, 80);
+        requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(fallback); resolve(); }));
+      });
       await exportExcel(draft);
       const ready: Inspection = { ...draft, status: 'ready', updatedAt: new Date().toISOString() };
       setDraft(ready); setToast('Borrador descargado. El número de registro definitivo se asignará al registrar el envío.');
-    } catch { setToast('No pudimos generar el Excel. Inténtalo de nuevo; tus datos se conservan.'); }
+      return true;
+    } catch { setToast('No pudimos generar el Excel. Inténtalo de nuevo; tus datos se conservan.'); return false; }
     finally { setBusy(false); }
   };
   const saveProfile = () => {
@@ -570,7 +579,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
                 <div className="final-section"><div className="final-section-heading"><h3><ClipboardCheck size={18} />Observaciones registradas</h3><button className="text-button" onClick={() => goToStep(2)}>Ver detalle<ArrowRight size={14} /></button></div><div className="final-counts"><strong>{draft.observations.length} en total</strong>{(['alta', 'media', 'baja'] as const).map(s => <span key={s}><Badge severity={s} />{counts[s]}</span>)}</div></div>
                 <div className="final-section"><div className="final-section-heading"><h3><FileText size={18} />Cierre</h3><button className="text-button" onClick={() => goToStep(3)}><Pencil size={14} />Editar</button></div><div className="closing-text"><span>Descripción de la Causa ante Resultados Desfavorables de la Inspección</span><p>{draft.unfavorableCause || 'Sin indicar'}</p><span>Conclusiones y Recomendaciones</span><p>{closingRemarksOf(draft)}</p><span>RESPONSABLE DEL REGISTRO</span></div><div className="inspection-team">{registrationPeople(draft).map(person => <div className="inspector-signature" key={person.id}><Avatar className="avatar avatar-small" name={person.name} userId={person.id} email={person.email}/><div><strong>{person.name}</strong><div className="registration-review-meta">{draft.registrationDetails?.[person.id]?.jobTitle && <span>{organizationLabel(draft.registrationDetails[person.id].jobTitle)}</span>}<time dateTime={registrationDate(draft, person.id)}>{formatDate(registrationDate(draft, person.id))}</time></div>{draft.registrationDetails?.[person.id]?.signature && <img className="registration-review-signature" src={draft.registrationDetails[person.id].signature!.data} alt={`Firma de ${person.name}`}/>}</div></div>)}</div></div>
                 <div className="final-section"><div className="final-section-heading"><h3><Mail size={18} /><span>Responsables del Área Inspeccionada<span className="required" aria-hidden="true">*</span></span></h3><button className="text-button" onClick={() => goToStep(0)}><Pencil size={14} />Editar</button></div><div className="recipient-guidance"><p>El informe llegará a sus correos y al Buzón de Inspecciones.</p></div><div className="recipient-list">{draft.responsibles.map(r => <div key={r.id}><Avatar className="avatar avatar-small" name={r.name} userId={r.personId} email={r.email}/><span><strong>{r.name}</strong><small>{r.email}</small></span></div>)}</div></div>
-                <div className="final-inspection-actions"><span id="draft-copy-note">Copia del borrador</span><div className="final-inspection-buttons"><button type="button" className="button button-outline excel-download-button" aria-label={busy ? 'Generando Excel…' : 'Descargar Excel'} aria-describedby="draft-copy-note" title="Descargar Excel · Copia del borrador" disabled={busy} onClick={() => void download()}><ExcelIcon/>{busy ? <LoaderCircle className="spin" size={18} aria-hidden="true"/> : <Download size={18} aria-hidden="true"/>}</button><button type="button" className="button button-primary" disabled={busy || saveState === 'saving' || !!photoBusy} onClick={() => setModal('send')}>Enviar inspección<Send size={17} aria-hidden="true"/></button></div></div>{!cloud && <div className="inline-note"><Info size={15} /><span>Puedes enviar la inspección a las cuentas destinatarias de este navegador. El estado del correo se consulta en cada informe. La sincronización de levantamientos entre dispositivos sigue pendiente.</span></div>}
+                <div className="final-inspection-actions"><div className="final-inspection-buttons"><ExcelDownloadButton key={draft.id} disabled={busy || sendOpening} onDownload={download}/><InspectionSendButton key={`send-${draft.id}`} disabled={busy || saveState === 'saving' || !!photoBusy} onOpen={() => setModal('send')} onPendingChange={setSendOpening}/></div></div>{!cloud && <div className="inline-note"><Info size={15} /><span>Puedes enviar la inspección a las cuentas destinatarias de este navegador. El estado del correo se consulta en cada informe. La sincronización de levantamientos entre dispositivos sigue pendiente.</span></div>}
               </div>}
 
               <div className="form-footer"><span><span className="required">*</span> Campos obligatorios</span></div>

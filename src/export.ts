@@ -15,8 +15,9 @@ export async function buildExcel(d: Inspection) {
 
 export async function exportExcel(d: Inspection, options: { readOnly?: boolean } = {}) {
   if (!options.readOnly && d.storage === 'cloud' && inspectionClosed(d) && d.finalExcelStored !== undefined) d = await storeFinalExcel(d);
-  const file = d.storage === 'cloud' && d.delivery && (d.finalExcelStored === true || !Object.keys(d.delivery.corrections).length) ? await cloudStoredExcel(d) : await buildExcel(d);
-  if (d.storage === 'cloud' && d.finalExcelStored === true) file.bytes = await publicStoredExcel(file.bytes, d);
+  const stored = d.storage === 'cloud' && d.delivery && (d.finalExcelStored === true || !Object.keys(d.delivery.corrections).length);
+  const file = stored ? await cloudStoredExcel(d) : await buildExcel(d);
+  if (stored) file.bytes = await publicStoredExcel(file.bytes, d, d.finalExcelStored === true);
   const blob = new Blob([file.bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
