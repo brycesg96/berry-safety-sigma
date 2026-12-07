@@ -84,7 +84,7 @@ for(const width of [1366,390])test(`el avión crece y sale antes de abrir las op
  expect(trace.started).toBeGreaterThan(0);expect(trace.opened-trace.started).toBeGreaterThan(300);
  expect(trace.frames.length).toBeGreaterThan(1);expect(new Set(trace.frames.map((frame:any)=>frame.transform)).size).toBeGreaterThan(1);
  await expect(page.locator('.inspection-send-flight')).toHaveCount(0);await expect(page.getByRole('dialog',{name:'Enviar inspección',exact:true})).toHaveCount(1);expect(sends).toBe(0);
- await page.getByRole('button',{name:'Cerrar ventana',exact:true}).click();await expect(page.locator('.inspection-send-button')).toBeEnabled();await expect(page.locator('.excel-morph-button')).toBeEnabled();
+ await page.getByRole('button',{name:'Cerrar ventana',exact:true}).click();await expect(page.locator('.inspection-send-button')).toBeEnabled();await expect(page.locator('.inspection-send-button')).toBeFocused();await expect(page.locator('.excel-morph-button')).toBeEnabled();
  await expect(page.locator('.final-inspection-actions').getByText('Copia del borrador',{exact:true})).toHaveCount(0);
 });
 
