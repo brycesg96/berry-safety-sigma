@@ -22,3 +22,5 @@
 
 /* PDF shares the download lifecycle and geometry, with an orange active state. */
 .pdf-download-slot{--download-ink:#984313;--download-border:#e2c2aa;--download-pending-ink:#fff;--download-pending-bg:#b45309;--download-pending-border:#b45309;--download-success-bg:#b45309;--download-hover-bg:#fff7ed;--download-hover-border:#c77438;--download-glyph-border:#ebc7a8;--download-glyph-bg:#fff1df;--download-focus:#c65d16}
+
+.excel-download-tile .excel-morph-content>img{transform:translate(-5px,-4px)}

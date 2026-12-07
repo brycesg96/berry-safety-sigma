@@ -1,8 +1,8 @@
 export type Point = { x: number; y: number };
 export type PhotoCrop = { x: number; y: number; width: number; height: number };
 export type PhotoShape = { id: string; type: 'arrow' | 'circle' | 'rectangle' | 'pen' | 'highlight' | 'text'; x1: number; y1: number; x2: number; y2: number; color: string; stroke: number; points?: Point[]; text?: string; fontSize?: number };
-export type PhotoEdit = { width: number; height: number; crop: PhotoCrop; shapes: PhotoShape[]; rotation?: number };
-export const fullPhotoEdit = (width: number, height: number): PhotoEdit => ({ width, height, crop: { x: 0, y: 0, width, height }, shapes: [], rotation: 0 });
+export type PhotoEdit = { width: number; height: number; crop: PhotoCrop; shapes: PhotoShape[]; rotation?: number; brightness?: number };
+export const fullPhotoEdit = (width: number, height: number): PhotoEdit => ({ width, height, crop: { x: 0, y: 0, width, height }, shapes: [], rotation: 0, brightness: 100 });
 export function rectFromPoints(a: Point, b: Point): PhotoCrop {
  return { x: Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(b.x-a.x),height:Math.abs(b.y-a.y) };
 }
@@ -29,7 +29,8 @@ export function updatePhotoShape(shape:PhotoShape,changes:Partial<PhotoShape>):P
 export function normalizedPhotoEdit(edit:PhotoEdit|undefined,width:number,height:number):PhotoEdit {
  if(!edit||edit.width!==width||edit.height!==height||!edit.crop||!Array.isArray(edit.shapes))return fullPhotoEdit(width,height);
  const crop=edit.crop,valid=[crop.x,crop.y,crop.width,crop.height].every(Number.isFinite)&&crop.x>=0&&crop.y>=0&&crop.width>=1&&crop.height>=1&&crop.x+crop.width<=width+1&&crop.y+crop.height<=height+1;
- return {width,height,crop:valid?crop:{x:0,y:0,width,height},rotation:[0,90,180,270].includes(edit.rotation||0)?edit.rotation||0:0,shapes:edit.shapes.slice(0,100).filter(s=>s&&['arrow','circle','rectangle','pen','highlight','text'].includes(s.type)&&[s.x1,s.y1,s.x2,s.y2,s.stroke].every(Number.isFinite)&&s.stroke>0&&/^#[0-9a-f]{6}$/i.test(s.color)).map(s=>({...s,text:typeof s.text==='string'?s.text.slice(0,140):undefined,fontSize:Number.isFinite(s.fontSize)&&s.fontSize!>0?Math.min(s.fontSize!,1600):undefined,points:Array.isArray(s.points)?s.points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,500):undefined}))};
+ const brightness=typeof edit.brightness==='number'&&Number.isFinite(edit.brightness)?Math.max(50,Math.min(150,edit.brightness)):100;
+ return {width,height,brightness,crop:valid?crop:{x:0,y:0,width,height},rotation:[0,90,180,270].includes(edit.rotation||0)?edit.rotation||0:0,shapes:edit.shapes.slice(0,100).filter(s=>s&&['arrow','circle','rectangle','pen','highlight','text'].includes(s.type)&&[s.x1,s.y1,s.x2,s.y2,s.stroke].every(Number.isFinite)&&s.stroke>0&&/^#[0-9a-f]{6}$/i.test(s.color)).map(s=>({...s,text:typeof s.text==='string'?s.text.slice(0,140):undefined,fontSize:Number.isFinite(s.fontSize)&&s.fontSize!>0?Math.min(s.fontSize!,1600):undefined,points:Array.isArray(s.points)?s.points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,500):undefined}))};
 }
 export function arrowHead(s:PhotoShape):Point[] {
  const angle=Math.atan2(s.y2-s.y1,s.x2-s.x1),length=Math.min(s.stroke*4,Math.hypot(s.x2-s.x1,s.y2-s.y1)*.45);
@@ -43,6 +44,17 @@ export function renderEditedPhoto(source:HTMLImageElement,input:PhotoEdit):strin
  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(edit.crop.width));canvas.height=Math.max(1,Math.round(edit.crop.height));
  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('No se pudo preparar la imagen.');
  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.translate(-edit.crop.x,-edit.crop.y);ctx.drawImage(source,0,0,edit.width,edit.height);
+ const brightness=(edit.brightness??100)/100;
+ if(brightness!==1){
+  const image=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const pixels=image.data;
+  for(let index=0;index<pixels.length;index+=4){
+   pixels[index]*=brightness;
+   pixels[index+1]*=brightness;
+   pixels[index+2]*=brightness;
+  }
+  ctx.putImageData(image,0,0);
+ }
  for(const s of edit.shapes){
   ctx.globalAlpha=s.type==='highlight'?.35:1;ctx.strokeStyle=s.color;ctx.fillStyle=s.color;ctx.lineWidth=s.stroke;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
   if(s.type==='circle'){ctx.ellipse((s.x1+s.x2)/2,(s.y1+s.y2)/2,Math.max(.1,Math.abs(s.x2-s.x1)/2),Math.max(.1,Math.abs(s.y2-s.y1)/2),0,0,Math.PI*2);ctx.stroke();}

@@ -36,7 +36,9 @@ for (const width of [1366, 768, 390]) test(`PDF cuadrado con icono, flecha y ani
   const bounds = (await button.boundingBox())!, badge = (await button.locator('.excel-download-glyph').boundingBox())!;
   expect(bounds.width).toBe(104); expect(bounds.height).toBe(104);
   expect(badge.x).toBeGreaterThan(bounds.x + bounds.width / 2); expect(badge.y).toBeGreaterThan(bounds.y + bounds.height / 2);
-  await expect(button.locator('svg text')).toHaveText('PDF');
+  const icon = button.locator('img');
+  await expect(icon).toHaveAttribute('src', /^data:image\/webp;base64,/);
+  await expect.poll(() => icon.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(48);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('.followup-heading').screenshot({ path: test.info().outputPath(`pdf-excel-${width}.png`) });
   const top = await page.locator('.followup-context').evaluate(node => (node as HTMLElement).offsetTop);

@@ -50,7 +50,7 @@ export function ReportDownloadButton({ disabled, onDownload, variant = 'compact'
       aria-busy={phase === 'pending'}
       title={phase === 'pending' ? `Generando ${label}…` : phase === 'success' ? 'Descarga iniciada' : `Descargar ${label}`}
       disabled={disabled || phase !== 'idle'} onClick={() => void download()}>
-      <span className="excel-morph-content" key={phase} aria-hidden="true">{phase === 'idle' ? <>{format === 'pdf' ? <PdfIcon/> : <ExcelIcon/>}<span className="excel-download-glyph"><Download size={18}/></span></> : phase === 'pending' ? <LoaderCircle size={23} className="excel-morph-spinner"/> :
+      <span className="excel-morph-content" key={phase} aria-hidden="true">{phase === 'idle' ? <>{format === 'pdf' ? <PdfIcon size={variant === 'tile' ? 48 : 20}/> : <ExcelIcon/>}<span className="excel-download-glyph"><Download size={18}/></span></> : phase === 'pending' ? <LoaderCircle size={23} className="excel-morph-spinner"/> :
         <svg className="excel-morph-check" width="25" height="25" viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" pathLength="1" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round"/></svg>}
       </span>
     </button>

@@ -92,3 +92,7 @@
 .photo-gallery-position{text-align:center;font-size:12px;line-height:1.5;color:var(--safety-text-secondary,#53664f);margin:12px 0 0;font-variant-numeric:tabular-nums}
 
 .modal .photo-caption{font-size:12px;line-height:1.6;color:var(--safety-text-secondary,#53664f);overflow-wrap:anywhere}
+
+.photo-studio .photo-brightness{display:flex;align-items:center;justify-content:center;gap:8px;flex-shrink:0;font-size:12px;color:var(--safety-text-secondary,#53664f)}
+.photo-studio .photo-brightness input{width:min(160px,40vw);accent-color:var(--safety-action,#244b38)}
+.photo-studio .photo-brightness output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}

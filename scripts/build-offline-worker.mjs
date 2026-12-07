@@ -1,10 +1,12 @@
-import {readFile,writeFile} from 'node:fs/promises';
+import {readdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 const root=process.argv[2]||'dist',base=process.argv[3]||'/';
 if(!base.startsWith('/')||!base.endsWith('/'))throw Error('Invalid application base');
 const html=await readFile(join(root,'index.html'),'utf8');
 const critical=new Set(),queue=[...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(match=>match[1]).filter(path=>path.startsWith(base+'assets/')&&/\.(js|css)$/.test(path));
+// Precache the small editor module so its first opening also works offline.
+for(const name of await readdir(join(root,'assets')))if(/^PhotoEditor-[\w-]+\.js$/.test(name))queue.push(base+'assets/'+name);
 const resolve=(value,path)=>{const url=new URL(value,'https://berry.invalid'+path);return url.origin==='https://berry.invalid'&&url.pathname.startsWith(base+'assets/')?url.pathname:null;};
 while(queue.length){
  const path=queue.shift();if(critical.has(path))continue;critical.add(path);

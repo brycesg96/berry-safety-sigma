@@ -7,8 +7,8 @@ import ExcelJS from 'exceljs';
 import { mockDirectory } from './directory-fixture';
 import AxeBuilder from '@axe-core/playwright';
 
-async function prepareEditor(page: Page, dimensions={width:600,height:400}) {
-  await mockDirectory(page); await page.goto('./');
+async function prepareEditor(page: Page, dimensions={width:600,height:400}, beforeOpen?: () => Promise<void>) {
+  await mockDirectory(page); await page.goto(beforeOpen ? './?modo=prueba' : './');
   await selectLocation(page, 'Sede', 'Fundo'); await selectLocation(page, 'Zona de inspección', 'Armonía II');
   await page.getByLabel('Hora de inspección').fill('07:30'); await selectValue(page.getByLabel('AM o PM'), 'AM');
   await page.getByRole('radio', { name: 'Planeada', exact: true }).check();
@@ -38,6 +38,7 @@ async function prepareEditor(page: Page, dimensions={width:600,height:400}) {
   expect(editButton.y + editButton.height).toBeLessThanOrEqual(stage.y + stage.height);
   expect(editButton.x + editButton.width).toBeLessThanOrEqual(stage.x + stage.width);
   await page.getByRole('dialog').screenshot({ path: 'test-results/photo-viewer-compact.png' });
+  await beforeOpen?.();
   await page.getByRole('button', { name: 'Editar imagen', exact: true }).click();
   await expect(page.getByRole('img', { name: 'Lienzo de edición', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Seleccionar', exact: true })).toBeFocused();
@@ -217,4 +218,31 @@ test.describe('barra táctil del editor',()=>{
   await page.getByRole('button',{name:'Girar imagen 90 grados',exact:true}).tap();
   await expect(page.getByRole('img',{name:'Lienzo de edición',exact:true})).toHaveAttribute('viewBox','0 0 400 600');
  });
+});
+
+test.describe('editor con caché de producción', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  test('abre por primera vez sin conexión y conserva el brillo al recargar', async ({ page, context }) => {
+    test.skip(!process.env.PLAYWRIGHT_OFFLINE_BUILD, 'Requiere una compilación de producción en modo demo.');
+    await prepareEditor(page, undefined, async () => {
+      await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+      await context.setOffline(true);
+    });
+
+    await page.getByRole('slider', { name: 'Brillo', exact: true }).fill('70');
+    await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+    await expect(page.getByRole('img', { name: 'evidencia.png', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Cerrar ventana', exact: true }).click();
+    await page.getByRole('button', { name: 'Guardar', exact: true }).first().click();
+    await expect(page.getByText('Guardado en este navegador', { exact: true })).toBeAttached();
+    const saved = await storedPhoto(page);
+    expect(saved.editState.brightness).toBe(70);
+    expect(saved.data).not.toBe(saved.originalData);
+
+    await page.reload();
+    await page.getByRole('button', { name: 'Ver foto 1 de observación 1', exact: true }).click();
+    await page.getByRole('button', { name: 'Editar imagen', exact: true }).click();
+    await expect(page.getByRole('slider', { name: 'Brillo', exact: true })).toHaveValue('70');
+  });
 });
