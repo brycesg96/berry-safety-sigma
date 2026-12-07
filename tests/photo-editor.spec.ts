@@ -174,3 +174,47 @@ test('la flecha exportada termina en punta sin extender una mancha más allá de
   const {renderEditedPhoto,fullPhotoEdit}=await import('/src/photo-editing.ts');const source=document.createElement('canvas');source.width=source.height=100;const paint=source.getContext('2d')!;paint.fillStyle='#fff';paint.fillRect(0,0,100,100);const image=new Image();image.src=source.toDataURL();await image.decode();const edit=fullPhotoEdit(100,100);edit.shapes=[{id:'tip',type:'arrow',x1:15,y1:50,x2:70,y2:50,stroke:12,color:'#ef4444'}];const exported=new Image();exported.src=renderEditedPhoto(image,edit);await exported.decode();paint.drawImage(exported,0,0);const pixels=paint.getImageData(0,0,100,100).data;let beyond=0,inside=0;for(let x=20;x<80;x++)for(let y=48;y<=52;y++){const at=(y*100+x)*4;if(pixels[at]>150&&pixels[at+1]<140&&pixels[at+2]<140){if(x>=73)beyond++;else if(x<=65)inside++;}}return{beyond,inside};
  });expect(result.inside).toBeGreaterThan(30);expect(result.beyond).toBe(0);
 });
+
+for(const width of [568,844])test(`el editor horizontal mantiene recorte y guardado accesibles (${width}px)`,async({page})=>{
+ await page.setViewportSize({width,height:390});await prepareEditor(page,{width:1080,height:1920});
+ const canvas=page.getByRole('img',{name:'Lienzo de edición',exact:true});
+ await expect(page.getByRole('button',{name:'Guardar cambios',exact:true})).toBeInViewport();
+ await page.getByRole('button',{name:'Recortar',exact:true}).click();
+ await page.getByRole('button',{name:'Cuadrado',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Aplicar recorte',exact:true})).toBeInViewport();
+ await page.getByRole('button',{name:'Aplicar recorte',exact:true}).click();
+ await expect(canvas).toHaveAttribute('viewBox','0 350 900 900');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.getByRole('dialog').screenshot({path:test.info().outputPath(`editor-horizontal-${width}.png`)});
+ await page.getByRole('button',{name:'Guardar cambios',exact:true}).click();
+ await expect.poll(()=>page.locator('.photo-full').evaluate(async(node:HTMLImageElement)=>{await node.decode();return [node.naturalWidth,node.naturalHeight];})).toEqual([900,900]);
+});
+
+test('el teclado de pantalla deja visibles el texto y Guardar sin recortar la foto guardada',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await prepareEditor(page,{width:1080,height:1920});
+ await page.getByRole('button',{name:'Texto',exact:true}).click();
+ const text=page.getByRole('textbox',{name:'Texto de la marca',exact:true});await text.fill('Señalizar aquí');
+ // Android can reduce only visualViewport while leaving the layout viewport intact.
+ await page.evaluate(()=>{Object.defineProperty(window.visualViewport!,'height',{configurable:true,get:()=>470});window.visualViewport!.dispatchEvent(new Event('resize'));});
+ await expect.poll(async()=>{const save=(await page.getByRole('button',{name:'Guardar cambios',exact:true}).boundingBox())!;return save.y+save.height;}).toBeLessThanOrEqual(470);
+ const input=(await text.boundingBox())!;expect(input.y+input.height).toBeLessThan(470);
+ await page.evaluate(()=>{delete (window.visualViewport as any).height;window.visualViewport!.dispatchEvent(new Event('resize'));});
+ await draw(page,.3,.5,.3,.5);await expect(page.locator('[data-shape-type=text]')).toHaveText('Señalizar aquí');
+ await page.getByRole('button',{name:'Guardar cambios',exact:true}).click();
+ await expect.poll(()=>page.locator('.photo-full').evaluate(async(node:HTMLImageElement)=>{await node.decode();return [node.naturalWidth,node.naturalHeight];})).toEqual([900,1600]);
+});
+
+test.describe('barra táctil del editor',()=>{
+ test.use({viewport:{width:390,height:844},hasTouch:true});
+ test('deslizar la barra de herramientas no activa una herramienta por accidente',async({page})=>{
+  await prepareEditor(page);const toolbar=page.getByRole('group',{name:'Herramientas de imagen',exact:true}),bounds=(await toolbar.boundingBox())!,cdp=await page.context().newCDPSession(page);
+  const y=bounds.y+bounds.height/2;
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:bounds.x+bounds.width*.75,y}]});
+  for(let i=1;i<=6;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:bounds.x+bounds.width*(.75-i*.08),y}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await expect.poll(()=>toolbar.evaluate(node=>node.scrollLeft)).toBeGreaterThan(40);
+  await expect(page.getByRole('button',{name:'Seleccionar',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Girar imagen 90 grados',exact:true}).tap();
+  await expect(page.getByRole('img',{name:'Lienzo de edición',exact:true})).toHaveAttribute('viewBox','0 0 400 600');
+ });
+});

@@ -123,6 +123,5 @@ export function PhotoGallery({ photo, photos, onPhotoChange, onEdit }: { photo: 
     </div>
     {browsing && <><p className="photo-gallery-position" role="status" aria-live="polite" aria-atomic="true">Foto {index + 1} de {album.length}</p><p id={instructionsId} className="sr-only">Desliza hacia la izquierda o la derecha o usa las teclas de dirección para cambiar de foto.</p></>}
     <p className="photo-caption">{photo.name}</p>
-    {onEdit && <p className="photo-viewer-tip">Usa el lápiz sobre la foto para marcar o ajustar la evidencia.</p>}
   </>;
 }
