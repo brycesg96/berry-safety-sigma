@@ -1,21 +1,24 @@
 .excel-download-slot{--excel-compact-size:50px;display:inline-grid;justify-items:center;align-items:stretch;flex:0 0 84px;min-width:0;width:84px;min-height:50px}
-.excel-download-slot .excel-morph-button{width:100%;min-width:0;padding:8px;border-radius:12px;overflow:hidden;color:#244b38;background:#fff;border:1px solid #bdcbb6;box-shadow:none;transition:width .42s cubic-bezier(.34,1.56,.64,1),border-radius .38s ease,background-color .3s ease,color .3s ease,border-color .3s ease}
-.excel-download-slot .excel-morph-button[data-download-phase=pending]{width:min(100%,var(--excel-compact-size));padding:8px;border-radius:999px;color:#244b38;background:#edf4e8;border-color:#c5d7b9;opacity:1;cursor:progress}
-.excel-download-slot .excel-morph-button[data-download-phase=success]{width:min(100%,calc(var(--excel-compact-size) + 16px));padding:8px;border-radius:999px;background:#244b38;border-color:#244b38;color:#fff;opacity:1}
+.excel-download-slot .excel-morph-button{width:100%;min-width:0;padding:8px;border-radius:12px;overflow:hidden;color:var(--download-ink,#244b38);background:#fff;border:1px solid var(--download-border,#bdcbb6);box-shadow:none;transition:width .42s cubic-bezier(.34,1.56,.64,1),border-radius .38s ease,background-color .3s ease,color .3s ease,border-color .3s ease}
+.excel-download-slot .excel-morph-button[data-download-phase=pending]{width:min(100%,var(--excel-compact-size));padding:8px;border-radius:999px;color:var(--download-pending-ink,#244b38);background:var(--download-pending-bg,#edf4e8);border-color:var(--download-pending-border,#c5d7b9);opacity:1;cursor:progress}
+.excel-download-slot .excel-morph-button[data-download-phase=success]{width:min(100%,calc(var(--excel-compact-size) + 16px));padding:8px;border-radius:999px;background:var(--download-success-bg,#244b38);border-color:var(--download-success-bg,#244b38);color:#fff;opacity:1}
 .excel-download-glyph{display:inline-flex;align-items:center;justify-content:center}
 .followup-downloads{align-items:center}
 .excel-download-tile{--excel-compact-size:58px;flex:0 0 104px;width:104px;height:104px;min-height:104px;align-items:center}
 .excel-download-tile .excel-morph-button{height:104px;border-radius:20px;position:relative;transition:width .42s cubic-bezier(.34,1.56,.64,1),height .42s cubic-bezier(.34,1.56,.64,1),border-radius .38s ease,background-color .3s ease,color .3s ease,border-color .3s ease}
 .excel-download-tile .excel-morph-button[data-download-phase=pending],.excel-download-tile .excel-morph-button[data-download-phase=success]{height:58px}
-.excel-download-tile .excel-morph-button[data-download-phase=idle]:hover{background:#f3f7ef;border-color:#8fa780;box-shadow:0 4px 12px #244b3810}
+.excel-download-tile .excel-morph-button[data-download-phase=idle]:hover{background:var(--download-hover-bg,#f3f7ef);border-color:var(--download-hover-border,#8fa780);box-shadow:0 4px 12px #244b3810}
 .excel-download-tile .excel-morph-button[data-download-phase=idle] .excel-morph-content{width:100%;height:100%;position:relative}
 .excel-download-tile .excel-morph-content>svg:not(.excel-morph-spinner):not(.excel-morph-check){width:54px;height:54px;transform:translate(-5px,-4px)}
-.excel-download-tile .excel-download-glyph{position:absolute;right:0;bottom:0;width:30px;height:30px;border:1px solid #d4dfcc;border-radius:10px;background:#edf4e8;color:#244b38}
+.excel-download-tile .excel-download-glyph{position:absolute;right:0;bottom:0;width:30px;height:30px;border:1px solid var(--download-glyph-border,#d4dfcc);border-radius:10px;background:var(--download-glyph-bg,#edf4e8);color:var(--download-ink,#244b38)}
 .excel-morph-content{display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:none;animation:excel-content-in .2s ease-out both}
 .excel-morph-spinner{animation:excel-download-spin .8s linear infinite}
 .excel-morph-check path{stroke-dasharray:1;stroke-dashoffset:0;animation:excel-check-draw .32s .08s ease-out both}
-.excel-morph-button:focus-visible{outline:3px solid #8bab73;outline-offset:3px}
+.excel-morph-button:focus-visible{outline:3px solid var(--download-focus,#8bab73);outline-offset:3px}
 @keyframes excel-content-in{from{opacity:0;transform:translateY(3px) scale(.85)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes excel-download-spin{to{transform:rotate(360deg)}}
 @keyframes excel-check-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){.excel-download-slot .excel-morph-button{transition:none}.excel-morph-content,.excel-morph-spinner,.excel-morph-check path{animation:none}}
+
+/* PDF shares the download lifecycle and geometry, with an orange active state. */
+.pdf-download-slot{--download-ink:#984313;--download-border:#e2c2aa;--download-pending-ink:#fff;--download-pending-bg:#b45309;--download-pending-border:#b45309;--download-success-bg:#b45309;--download-hover-bg:#fff7ed;--download-hover-border:#c77438;--download-glyph-border:#ebc7a8;--download-glyph-bg:#fff1df;--download-focus:#c65d16}

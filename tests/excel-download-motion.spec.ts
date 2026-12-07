@@ -14,12 +14,16 @@ async function prepare(page:Page){
 }
 function gate(){let release!:()=>void;const promise=new Promise<void>(resolve=>release=resolve);return{promise,release};}
 
-for(const width of [1366,390])test(`Excel se encoge durante la generación real y confirma una sola descarga sin mover Enviar (${width}px)`,async({page})=>{
+for(const width of [1366,768,390])test(`Excel se encoge durante la generación real y confirma una sola descarga sin mover Enviar (${width}px)`,async({page})=>{
  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'no-preference'});await prepare(page);
  const held=gate();let requested=false,downloads=0;page.on('download',()=>downloads++);
  await page.route('**/templates/inspection.xlsx',async route=>{requested=true;await held.promise;await route.continue();});
  const button=page.locator('.excel-morph-button'),send=page.getByRole('button',{name:'Enviar inspección',exact:true});
  const before=(await button.boundingBox())!,neighbour=(await send.boundingBox())!;
+ await expect(page.locator('.final-inspection-actions')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await expect(page.locator('.final-inspection-actions')).toHaveCSS('border-top-width','0px');
+ expect(before.height).toBeGreaterThanOrEqual(width>=1024?68:56);
+ expect(Math.abs(before.height-neighbour.height)).toBeLessThan(1);
  try{
   await button.evaluate(element=>{(element as HTMLButtonElement).click();(element as HTMLButtonElement).click();});
   await expect.poll(()=>requested).toBe(true);await expect(button).toHaveAttribute('aria-busy','true');await expect(button).toBeDisabled();

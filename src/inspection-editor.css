@@ -9,14 +9,26 @@
 
 .inspection-location-summary{margin:4px 0 25px;min-width:0}.inspection-location-summary h4{font-size:12px;font-weight:500;color:#52634f;margin-bottom:10px}.inspection-location-summary .inspection-area-prefix{display:inline-flex;max-width:100%;width:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.7;padding:8px 13px}.inspection-location-summary>.text-button{display:block;margin-top:10px}
 
-.final-inspection-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 20px;border:1px solid var(--safety-border,#dce5d4);border-radius:14px;background:#f6f9f2;margin-bottom:14px;container-type:inline-size}
+.final-inspection-actions{display:flex;align-items:center;justify-content:flex-end;padding:0;border:0;background:transparent;margin:24px 0 14px;container-type:inline-size}
 .final-inspection-buttons{display:flex;align-items:stretch;gap:10px;min-width:0;margin-left:auto}
-.final-inspection-buttons .button{min-height:50px;white-space:normal;line-height:1.4}
+.final-inspection-actions .final-inspection-buttons .button{min-height:56px;white-space:normal;line-height:1.4}
+.final-inspection-buttons .excel-download-slot{min-height:56px}
 .final-inspection-buttons .excel-download-button{padding:10px 14px;gap:9px;flex-shrink:0;background:white;box-shadow:none}
 .final-inspection-buttons .button-primary{gap:10px}
 .final-inspection-buttons svg{flex-shrink:0}
 .wizard-actions-final{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
 .wizard-actions-final .button-back{justify-self:start}
 .wizard-actions-final .step-counter{margin:0}
-@media(max-width:600px){.final-inspection-actions{padding:14px;gap:12px}.final-inspection-buttons{width:100%;margin:0;gap:9px}.final-inspection-buttons .button-primary{flex:1;padding:12px;font-size:13px;min-width:0}.final-inspection-buttons .excel-download-button{padding:10px 12px}.wizard-actions-final{gap:8px}}
+@media(max-width:600px){.final-inspection-actions{margin-top:20px}.final-inspection-buttons{width:100%;margin:0;gap:9px}.final-inspection-buttons .button-primary{flex:1;padding:12px;font-size:13px;min-width:0}.final-inspection-buttons .excel-download-button{padding:10px 12px}.wizard-actions-final{gap:8px}}
 @container(max-width:180px){.final-inspection-buttons{flex-wrap:wrap}.final-inspection-buttons .button-primary{flex-basis:100%}}
+
+/* Standalone actions give desktop more presence without a full-width framed bar. */
+@media(min-width:1024px){
+ .final-inspection-actions{margin-top:30px}
+ .final-inspection-buttons{gap:14px}
+ .final-inspection-buttons .excel-download-slot{flex-basis:100px;width:100px;min-height:68px}
+ .final-inspection-actions .final-inspection-buttons .button{min-height:68px;font-size:15px}
+ .final-inspection-actions .final-inspection-buttons .button-primary{min-width:236px;padding:18px 24px;border-radius:16px;gap:14px}
+ .final-inspection-buttons .excel-morph-button[data-download-phase=idle]{border-radius:16px}
+ .final-inspection-buttons .excel-morph-content>svg:not(.excel-morph-spinner):not(.excel-morph-check){width:34px;height:34px}
+}
