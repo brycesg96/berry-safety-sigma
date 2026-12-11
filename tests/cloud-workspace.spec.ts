@@ -276,7 +276,7 @@ test('private drafts resume on another device and full approval replaces the ini
   }
   expect(state.files.get(storageKey)).toEqual(legacyBytes);expect(state.finalizes).toBe(1);expect(state.sends).toBe(1);
   expect(row.data.delivery.corrections[row.data.observations[0].id]).toMatchObject({action:'Protección instalada.',note:'Comentario interno del revisor.'});
-  await expect(other.getByLabel('Acción realizada')).toHaveValue('Protección instalada.');await expect(other.getByRole('region',{name:'Conversación y seguimiento'})).toContainText('Comentario interno del revisor.');
+  await expect(other.getByRole('group',{name:'Resumen del levantamiento'})).toContainText('Protección instalada.');await expect(other.getByRole('region',{name:'Conversación y seguimiento'})).toContainText('Comentario interno del revisor.');
   await device.close();await recipientDevice.close();
 });
 

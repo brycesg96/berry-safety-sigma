@@ -174,6 +174,8 @@ function CorrectionForm({ inspection, observationId, actor, owner, recipient, sh
       </div>
     </div>
     {conversation}
+    {busy && <p className="inline-note" role="status"><LoaderCircle className="spin" size={16} aria-hidden="true"/>Guardando…</p>}
+    {error && <p className="error-message" role="alert">{error}</p>}
   </div>;
 
   return <div className="correction-form">
