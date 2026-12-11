@@ -16,6 +16,7 @@ import { refreshOrganizationCatalog } from './organization-api';
 import { useOrganizationCatalog } from './useOrganizationCatalog';
 import { refreshLocationCatalog, resetLocationCatalog } from './location-catalog';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, LoaderCircle, LockKeyhole, LogOut, Mail, ShieldCheck } from 'lucide-react';
 import { Brand, Field, LockedEmailField, Modal } from './components';
@@ -57,6 +58,14 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
   const [rememberAccount, setRememberAccount] = useState(() => !!rememberedEmail());
   const sessionChange = useRef(onSessionChange); sessionChange.current = onSessionChange;
   const [password, setPassword] = useState('');
+  const loginPasswordInput = useRef<HTMLInputElement>(null);
+  const [passwordScroll, setPasswordScroll] = useState(0);
+  const [fallingPasswordDots, setFallingPasswordDots] = useState<{ count: number; scroll: number } | null>(null);
+  useEffect(() => {
+    if (!fallingPasswordDots) return;
+    const timer = window.setTimeout(() => setFallingPasswordDots(null), 850);
+    return () => window.clearTimeout(timer);
+  }, [fallingPasswordDots]);
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState(() => new URLSearchParams(location.hash.slice(1)).has('error') ? 'El enlace de recuperación venció o no es válido. Solicita uno nuevo.' : '');
   const [recoveryRequest, setRecoveryRequest] = useState(false);
@@ -194,19 +203,24 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
 
   const login = async () => {
     if (busy) return;
-    setLoginError(''); setLoginNotice(''); setBusy('login');
+    setLoginError(''); setLoginNotice(''); setFallingPasswordDots(null); setBusy('login');
     void import('./CloudWorkspace').catch(()=>{});
     try {
       const { error } = await supabaseClient().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
       if (error) {
-        if (error.code === 'invalid_credentials' || error.status === 400 && error.message === 'Invalid login credentials') throw new Error('El correo o la contraseña no son correctos.');
+        if (error.code === 'invalid_credentials' || error.status === 400 && error.message === 'Invalid login credentials') {
+          if (!showPassword && password.length <= 128) {
+            setFallingPasswordDots({ count: password.length, scroll: loginPasswordInput.current?.scrollLeft ?? 0 });
+          }
+          throw new Error('El correo o la contraseña no son correctos.');
+        }
         if (error.code === 'email_not_confirmed' || error.message === 'Email not confirmed') throw new Error('Confirma el correo de tu cuenta antes de iniciar sesión.');
         if (error.status === 429) throw new Error('Hubo varios intentos seguidos. Espera un momento y vuelve a intentarlo.');
         throw new Error('No pudimos iniciar sesión. Revisa tu conexión y vuelve a intentarlo.');
       }
       rememberEmail(rememberAccount ? email.trim().toLowerCase() : '');
     } catch (error) { setLoginError(error instanceof Error ? error.message : 'No pudimos iniciar sesión.'); }
-    finally { setPassword(''); setBusy(null); }
+    finally { setPassword(''); setPasswordScroll(0); setBusy(null); }
   };
   const requestRecovery = async () => {
     if (busy) return;
@@ -299,7 +313,31 @@ export function CloudAccess({ exit, onReturn, onGuestAccess, onSessionChange, in
           <p className="cloud-account-intro">Accede con tu cuenta de Berry Safety.</p>
           <form onSubmit={event => { event.preventDefault(); void login(); }}>
             <Field label="Correo electrónico" required>{props => <div className="sign-in-input"><Mail size={18} aria-hidden="true"/><input {...props} type="email" autoComplete="username" autoCapitalize="none" required maxLength={254} value={email} disabled={!!busy} onChange={event => { setEmail(event.target.value); setLoginError(''); }}/></div>}</Field>
-            <Field label="Contraseña" required>{props => <div className="cloud-password"><LockKeyhole size={18} aria-hidden="true"/><input {...props} type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} disabled={!!busy} onChange={event => { setPassword(event.target.value); setLoginError(''); }}/><button type="button" className="icon-button" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={showPassword} disabled={!!busy} onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>}</Field>
+            <Field label="Contraseña" required>{props => <div className="cloud-password">
+              <LockKeyhole size={18} aria-hidden="true"/>
+              <input {...props} ref={loginPasswordInput} type={showPassword ? 'text' : 'password'} autoComplete="current-password"
+                data-animated-mask={!showPassword && password.length > 0 && password.length <= 128}
+                required value={password} disabled={!!busy}
+                onScroll={event => setPasswordScroll(event.currentTarget.scrollLeft)}
+                onChange={event => {
+                  setPassword(event.target.value); setPasswordScroll(event.target.scrollLeft);
+                  setFallingPasswordDots(null); setLoginError('');
+                }}/>
+              {!showPassword && password.length <= 128 && (password || fallingPasswordDots) && (
+                <span className="sign-in-password-mask" aria-hidden="true" data-falling={!!fallingPasswordDots}>
+                  <span style={{ transform: `translateX(-${fallingPasswordDots?.scroll ?? passwordScroll}px)` }}>
+                    {Array.from({ length: fallingPasswordDots?.count ?? password.length }, (_, index) => (
+                      <span key={index} style={{ '--dot-delay': `${Math.min(12, Math.floor(index / 2)) * 14}ms` } as CSSProperties}>•</span>
+                    ))}
+                  </span>
+                </span>
+              )}
+              <button type="button" className="icon-button" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                aria-pressed={showPassword} disabled={!!busy}
+                onClick={() => { setFallingPasswordDots(null); setShowPassword(value => !value); }}>
+                {showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}
+              </button>
+            </div>}</Field>
             <label className="cloud-remember"><input type="checkbox" checked={rememberAccount} disabled={!!busy} onChange={event => { setRememberAccount(event.target.checked); if (!event.target.checked) rememberEmail(''); }}/>Recordar mi cuenta en este dispositivo</label>
             {loginError && <p role="alert" className="error-message cloud-message">{loginError}</p>}
             {loginNotice && <p role="status" className="cloud-saved">{loginNotice}</p>}

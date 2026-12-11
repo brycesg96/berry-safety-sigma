@@ -33,6 +33,26 @@
 .berry-sign-in-page .sign-in-card-2 .sign-in-input input,.berry-sign-in-page .sign-in-card-2 .cloud-password input{padding-left:43px}
 .berry-sign-in-page .sign-in-card-2 .cloud-password .icon-button{width:46px;height:48px;min-height:44px;right:2px;top:1px;color:#53664f;border-radius:10px}
 .berry-sign-in-page .sign-in-card-2 .cloud-password .icon-button:hover:enabled{color:#183f32;background:#eef3e7}
+.sign-in-password-mask{display:none}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+ .berry-sign-in-page .sign-in-card-2 input[data-animated-mask=true]:not(:-webkit-autofill){font-family:monospace;-webkit-text-fill-color:transparent}
+ .sign-in-password-mask{position:absolute;inset:0 50px 0 44px;display:flex;align-items:center;pointer-events:none;clip-path:inset(-4px 0 -65px);color:#183f32;font:16px/1 monospace}
+ .cloud-password input:-webkit-autofill + .sign-in-password-mask{display:none}
+ .sign-in-password-mask>span{display:flex;flex:none}
+ .sign-in-password-mask>span>span{flex:0 0 1ch;text-align:center;animation:sign-in-dot-enter 230ms ease-out both}
+ .sign-in-password-mask[data-falling=true]>span>span{animation:sign-in-dot-fall 630ms cubic-bezier(.4,0,.75,.55) var(--dot-delay) both}
+}
+@keyframes sign-in-dot-enter{
+ 0%{opacity:0;transform:translateY(-5px) scale(.65)}
+ 65%{opacity:1;transform:translateY(2px) scale(1.12)}
+ 100%{transform:none}
+}
+@keyframes sign-in-dot-fall{
+ 0%{opacity:1;transform:none}
+ 25%{transform:translateY(-4px)}
+ 70%{opacity:.85;transform:translate(3px,30px)}
+ 100%{opacity:0;transform:translate(6px,58px) scale(.75)}
+}
 .berry-sign-in-page .sign-in-card-2 .cloud-remember{color:var(--sign-in-muted);font-size:12px;line-height:1.6;min-height:44px;margin:-3px 0 16px;gap:10px}
 .berry-sign-in-page .sign-in-card-2 .cloud-remember input{accent-color:#287452;flex:0 0 18px;width:18px;height:18px}
 .cloud-account-page.berry-sign-in-page .sign-in-card-2 .button-primary{min-height:50px;border:1px solid #244b38;background:linear-gradient(135deg,#2b5741,#183f32);color:#fff;border-radius:11px;font-size:14px;font-weight:700;box-shadow:0 3px 16px #254b3818;gap:10px}

@@ -149,6 +149,26 @@ test('inicio con contraseña: error claro y sin acceso, sin persistir contraseñ
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain('Fictitious!47');
 });
 
+test('los puntos de la contraseña caen solo al rechazar las credenciales', async ({ page, context }) => {
+  const state = await mock(context);
+  state.loginAllowed = false;
+  await page.goto('./?acceso=cuenta');
+  await page.getByLabel(/^Correo electrónico/).fill(email);
+  const password = page.getByLabel(/^Contraseña/);
+  const mask = page.locator('.sign-in-password-mask');
+  await password.pressSequentially('xY3');
+  await expect(mask).toHaveText('•••');
+  await expect(password).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  await expect(mask).toHaveAttribute('data-falling', 'true');
+  await expect(password).toHaveValue('');
+  await expect(mask).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await password.fill('xY3');
+  await expect(mask).toBeHidden();
+  await expect(password).toHaveCSS('-webkit-text-fill-color', 'rgb(24, 63, 50)');
+});
+
 test('perfil y rol provienen de la cuenta del servidor; una cuenta pendiente no se habilita con metadata ni selector local', async ({ page, context }) => {
   const state = await mock(context, { ...initialProfile(), role: 'inspector', enabled: false });
   await page.addInitScript(() => localStorage.setItem('berry-demo-accounts-v1', JSON.stringify([{ id: 'demo-admin', name: 'Administrador local', email: 'admin@example.invalid', area: 'Local', jobTitle: 'Local', role: 'admin', enabled: true }])));
