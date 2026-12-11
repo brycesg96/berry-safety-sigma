@@ -49,6 +49,12 @@ async function draw(page: Page, x1: number, y1: number, x2: number, y2: number) 
   await page.mouse.move(b.x + b.width * x1, b.y + b.height * y1); await page.mouse.down();
   await page.mouse.move(b.x + b.width * x2, b.y + b.height * y2, { steps: 8 }); await page.mouse.up();
 }
+async function chooseEditorOption(page: Page, control: RegExp, label: string, touch = false) {
+  const trigger = page.getByRole('combobox', { name: control });
+  if (touch) await trigger.tap(); else await trigger.click();
+  const option = page.getByRole('option', { name: label, exact: true });
+  if (touch) await option.tap(); else await option.click();
+}
 async function storedPhoto(page: Page) {
   return page.evaluate(async () => {
     const req = indexedDB.open('berry-safety', 1); const db = await new Promise<IDBDatabase>(resolve => { req.onsuccess = () => resolve(req.result); });
@@ -58,10 +64,10 @@ async function storedPhoto(page: Page) {
 test('edición con color, grosor, tamaño, recorte, persistencia y exportación de la imagen final', async ({ page }) => {
   test.setTimeout(60000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await prepareEditor(page);
-  await page.getByRole('button', { name: 'Círculo', exact: true }).click(); await draw(page, .2, .2, .5, .55);
+  await chooseEditorOption(page, /^Figuras:/, 'Círculo'); await draw(page, .2, .2, .5, .55);
   const circle = page.locator('[data-shape-type=circle]'); await expect(circle).toHaveCount(1);
-  await page.getByLabel('Color de la marca').fill('#16a34a');
-  await page.getByLabel('Grosor de la marca').press('End');
+  await chooseEditorOption(page, /^Color de la marca:/, 'Verde');
+  await chooseEditorOption(page, /^Grosor de la marca:/, 'Muy grueso');
   await expect(circle).toHaveAttribute('stroke', '#16a34a'); await expect(circle).toHaveAttribute('stroke-width', '16');
   const previousRadius = Number(await circle.getAttribute('rx'));
   await page.getByRole('button', { name: 'Ampliar figura', exact: true }).click();
@@ -70,9 +76,9 @@ test('edición con color, grosor, tamaño, recorte, persistencia y exportación 
   const handle = (await page.locator('[data-handle=end]').boundingBox())!, canvas = (await page.getByRole('img', { name: 'Lienzo de edición' }).boundingBox())!;
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2); await page.mouse.down(); await page.mouse.move(canvas.x + canvas.width * .6, canvas.y + canvas.height * .65); await page.mouse.up();
   const afterHandle = Number(await circle.getAttribute('rx')); expect(afterHandle).toBeGreaterThan(previousRadius);
-  await page.getByRole('button', { name: 'Flecha', exact: true }).click(); await draw(page, .65, .25, .8, .5);
+  await chooseEditorOption(page, /^Figuras:/, 'Flecha'); await draw(page, .65, .25, .8, .5);
   await expect(page.locator('[data-shape-type=arrow]')).toHaveCount(1);
-  await page.getByLabel('Color de la marca').fill('#dc2626');
+  await chooseEditorOption(page, /^Color de la marca:/, 'Rojo');
   await page.getByRole('button', { name: 'Recortar', exact: true }).click(); await draw(page, .1, .1, .9, .9);
   await page.getByRole('button', { name: 'Aplicar recorte', exact: true }).click();
   await page.getByRole('dialog').screenshot({ path: 'test-results/photo-editor-desktop.png' });
@@ -119,14 +125,14 @@ test.describe('uso táctil', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
   test('dibujar, deshacer y guardar con el dedo sin desbordamiento', async ({ page }) => {
     await prepareEditor(page);
-    await page.getByRole('button', { name: 'Círculo', exact: true }).tap();
+    await chooseEditorOption(page, /^Figuras:/, 'Círculo', true);
     const b = (await page.getByRole('img', { name: 'Lienzo de edición' }).boundingBox())!, cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width * .2, y: b.y + b.height * .2 }] });
     for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: b.x + b.width * (.2 + i * .06), y: b.y + b.height * (.2 + i * .06) }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(page.locator('[data-shape-type=circle]')).toHaveCount(1);
     await page.getByRole('button', { name: 'Deshacer', exact: true }).tap(); await expect(page.locator('[data-shape-type]')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Flecha', exact: true }).tap(); await draw(page, .2, .2, .75, .65);
+    await chooseEditorOption(page, /^Figuras:/, 'Flecha', true); await draw(page, .2, .2, .75, .65);
     await expect(page.locator('[data-shape-type=arrow]')).toHaveCount(1);
     await page.getByRole('button', { name: 'Ampliar figura', exact: true }).tap();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -139,14 +145,17 @@ test.describe('uso táctil', () => {
   });
 });
 
-test('rectángulo, dibujo libre, resaltado, texto y giro permanecen editables al reabrir',async({page})=>{
+test('cuadrado, dibujo libre y giro permanecen editables al reabrir',async({page})=>{
  await prepareEditor(page);
- for(const [label,type] of [['Rectángulo','rectangle'],['Lápiz','pen'],['Resaltador','highlight']] as const){await page.getByRole('button',{name:label,exact:true}).click();await draw(page,.15,.2,.5,.6);await expect(page.locator(`[data-shape-type="${type}"]`)).toHaveCount(1);}
- await page.getByRole('button',{name:'Texto',exact:true}).click();await page.getByRole('textbox',{name:'Texto de la marca',exact:true}).fill('Corregir aquí');await draw(page,.2,.75,.2,.75);await expect(page.locator('[data-shape-type="text"]')).toHaveText('Corregir aquí');
- await page.getByRole('button',{name:'Deshacer',exact:true}).click();await expect(page.locator('[data-shape-type="text"]')).toHaveCount(0);await page.getByRole('button',{name:'Rehacer',exact:true}).click();await expect(page.locator('[data-shape-type="text"]')).toHaveCount(1);
+ await chooseEditorOption(page, /^Figuras:/, 'Cuadrado');await draw(page,.15,.2,.5,.6);
+ await expect(page.locator('[data-shape-type="rectangle"]')).toHaveCount(1);
+ await page.getByRole('button',{name:'Lápiz',exact:true}).click();await draw(page,.2,.15,.6,.55);
+ await expect(page.locator('[data-shape-type="pen"]')).toHaveCount(1);
+ await page.getByRole('button',{name:'Deshacer',exact:true}).click();await expect(page.locator('[data-shape-type="pen"]')).toHaveCount(0);
+ await page.getByRole('button',{name:'Rehacer',exact:true}).click();await expect(page.locator('[data-shape-type="pen"]')).toHaveCount(1);
  await page.getByRole('button',{name:'Girar imagen 90 grados',exact:true}).click();await page.getByRole('button',{name:'Guardar cambios',exact:true}).click();
  const dimension=await page.locator('.photo-full').evaluate(async(element:HTMLImageElement)=>{await element.decode();return[element.naturalWidth,element.naturalHeight];});expect(dimension).toEqual([400,600]);
- await page.getByRole('button',{name:'Editar imagen',exact:true}).click();await expect(page.locator('[data-shape-type]')).toHaveCount(4);await expect(page.getByRole('img',{name:'Lienzo de edición',exact:true})).toHaveAttribute('viewBox','0 0 400 600');
+ await page.getByRole('button',{name:'Editar imagen',exact:true}).click();await expect(page.locator('[data-shape-type]')).toHaveCount(2);await expect(page.getByRole('img',{name:'Lienzo de edición',exact:true})).toHaveAttribute('viewBox','0 0 400 600');
  await expect(page.getByRole('button',{name:'Guardar cambios',exact:true})).toBeInViewport();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.getByRole('dialog').screenshot({path:test.info().outputPath('editor-herramientas.png')});
 });
 
@@ -162,7 +171,7 @@ for(const width of [320,390,768,1440])test(`la foto vertical aprovecha el espaci
   for(let i=0;i<3;i++)await page.getByRole('button',{name:'Acercar imagen',exact:true}).click();await expect.poll(async()=>(await canvas.boundingBox())!.width).toBeGreaterThan(initial.width*1.7);
   await page.getByRole('button',{name:'Mover imagen',exact:true}).click();const frame=(await stage.boundingBox())!,before=await stage.evaluate(node=>node.scrollLeft);
   await page.mouse.move(frame.x+frame.width*.65,frame.y+frame.height*.45);await page.mouse.down();await page.mouse.move(frame.x+frame.width*.4,frame.y+frame.height*.45,{steps:5});await page.mouse.up();expect(await stage.evaluate(node=>node.scrollLeft)).toBeGreaterThan(before+20);
-  await page.getByRole('button',{name:'Flecha',exact:true}).click();const start={x:frame.x+frame.width*.35,y:frame.y+frame.height*.35},end={x:frame.x+frame.width*.65,y:frame.y+frame.height*.6};
+  await chooseEditorOption(page, /^Figuras:/, 'Flecha');const start={x:frame.x+frame.width*.35,y:frame.y+frame.height*.35},end={x:frame.x+frame.width*.65,y:frame.y+frame.height*.6};
   const expected=await canvas.evaluate((node,{start,end})=>{const matrix=node.querySelector('g')!.getScreenCTM()!.inverse();return [start,end].map(p=>{const v=new DOMPoint(p.x,p.y).matrixTransform(matrix);return{x:v.x,y:v.y};});},{start,end});
   await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(end.x,end.y,{steps:7});await page.mouse.up();const shaft=page.locator('[data-shape-type=arrow] line').first();
   expect(Number(await shaft.getAttribute('x1'))).toBeCloseTo(expected[0].x,0);expect(Number(await shaft.getAttribute('y1'))).toBeCloseTo(expected[0].y,0);expect(Number(await shaft.getAttribute('x2'))).toBeCloseTo(expected[1].x,0);expect(Number(await shaft.getAttribute('y2'))).toBeCloseTo(expected[1].y,0);
@@ -191,18 +200,25 @@ for(const width of [568,844])test(`el editor horizontal mantiene recorte y guard
  await expect.poll(()=>page.locator('.photo-full').evaluate(async(node:HTMLImageElement)=>{await node.decode();return [node.naturalWidth,node.naturalHeight];})).toEqual([900,900]);
 });
 
-test('el teclado de pantalla deja visibles el texto y Guardar sin recortar la foto guardada',async({page})=>{
- await page.setViewportSize({width:390,height:844});await prepareEditor(page,{width:1080,height:1920});
- await page.getByRole('button',{name:'Texto',exact:true}).click();
- const text=page.getByRole('textbox',{name:'Texto de la marca',exact:true});await text.fill('Señalizar aquí');
- // Android can reduce only visualViewport while leaving the layout viewport intact.
- await page.evaluate(()=>{Object.defineProperty(window.visualViewport!,'height',{configurable:true,get:()=>470});window.visualViewport!.dispatchEvent(new Event('resize'));});
- await expect.poll(async()=>{const save=(await page.getByRole('button',{name:'Guardar cambios',exact:true}).boundingBox())!;return save.y+save.height;}).toBeLessThanOrEqual(470);
- const input=(await text.boundingBox())!;expect(input.y+input.height).toBeLessThan(470);
- await page.evaluate(()=>{delete (window.visualViewport as any).height;window.visualViewport!.dispatchEvent(new Event('resize'));});
- await draw(page,.3,.5,.3,.5);await expect(page.locator('[data-shape-type=text]')).toHaveText('Señalizar aquí');
- await page.getByRole('button',{name:'Guardar cambios',exact:true}).click();
- await expect.poll(()=>page.locator('.photo-full').evaluate(async(node:HTMLImageElement)=>{await node.decode();return [node.naturalWidth,node.naturalHeight];})).toEqual([900,1600]);
+test('los menús flotan sobre la barra y recuerdan la figura y el grosor',async({page})=>{
+ await page.setViewportSize({width:320,height:844});await prepareEditor(page,{width:1080,height:1920});
+ const figures=page.getByRole('combobox',{name:'Figuras: Flecha',exact:true});
+ const toolbar=page.getByRole('group',{name:'Herramientas de imagen',exact:true});
+ expect(await toolbar.evaluate(node=>Array.from(node.children).map(child=>child.getBoundingClientRect().top).every(top=>Math.abs(top-node.children[0].getBoundingClientRect().top)<=1))).toBe(true);
+ await figures.focus();await figures.press('Enter');
+ const list=page.getByRole('listbox');await expect(list.getByRole('option')).toHaveCount(3);
+ expect((await list.boundingBox())!.y+(await list.boundingBox())!.height).toBeLessThan((await figures.boundingBox())!.y);
+ await figures.press('ArrowDown');await figures.press('Enter');
+ await expect(page.getByRole('combobox',{name:'Figuras: Círculo',exact:true})).toBeFocused();
+ await chooseEditorOption(page,/^Grosor de la marca:/,'Grueso');
+ await expect(page.getByRole('combobox',{name:'Grosor de la marca: Grueso',exact:true})).toBeFocused();
+ await draw(page,.2,.2,.7,.65);
+ await expect(page.getByRole('combobox',{name:'Figuras: Círculo',exact:true})).toBeVisible();
+ await expect(page.getByRole('slider',{name:'Brillo',exact:true})).toHaveCount(0);
+ await expect(toolbar.getByRole('button',{name:/^(Texto|Resaltador)$/})).toHaveCount(0);
+ await page.getByRole('combobox',{name:'Figuras: Círculo',exact:true}).click();
+ await page.keyboard.press('Escape');await expect(list).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Guardar cambios',exact:true})).toBeVisible();
 });
 
 test.describe('barra táctil del editor',()=>{
@@ -213,7 +229,7 @@ test.describe('barra táctil del editor',()=>{
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:bounds.x+bounds.width*.75,y}]});
   for(let i=1;i<=6;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:bounds.x+bounds.width*(.75-i*.08),y}]});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await expect.poll(()=>toolbar.evaluate(node=>node.scrollLeft)).toBeGreaterThan(40);
+  await expect(toolbar.getByRole('listbox')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Seleccionar',exact:true})).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:'Girar imagen 90 grados',exact:true}).tap();
   await expect(page.getByRole('img',{name:'Lienzo de edición',exact:true})).toHaveAttribute('viewBox','0 0 400 600');
@@ -223,26 +239,26 @@ test.describe('barra táctil del editor',()=>{
 test.describe('editor con caché de producción', () => {
   test.use({ serviceWorkers: 'allow' });
 
-  test('abre por primera vez sin conexión y conserva el brillo al recargar', async ({ page, context }) => {
+  test('abre por primera vez sin conexión y conserva el giro al recargar', async ({ page, context }) => {
     test.skip(!process.env.PLAYWRIGHT_OFFLINE_BUILD, 'Requiere una compilación de producción en modo demo.');
     await prepareEditor(page, undefined, async () => {
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
       await context.setOffline(true);
     });
 
-    await page.getByRole('slider', { name: 'Brillo', exact: true }).fill('70');
+    await page.getByRole('button', { name: 'Girar imagen 90 grados', exact: true }).click();
     await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
     await expect(page.getByRole('img', { name: 'evidencia.png', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Cerrar ventana', exact: true }).click();
     await page.getByRole('button', { name: 'Guardar', exact: true }).first().click();
     await expect(page.getByText('Guardado en este navegador', { exact: true })).toBeAttached();
     const saved = await storedPhoto(page);
-    expect(saved.editState.brightness).toBe(70);
+    expect(saved.editState.rotation).toBe(90);
     expect(saved.data).not.toBe(saved.originalData);
 
     await page.reload();
     await page.getByRole('button', { name: 'Ver foto 1 de observación 1', exact: true }).click();
     await page.getByRole('button', { name: 'Editar imagen', exact: true }).click();
-    await expect(page.getByRole('slider', { name: 'Brillo', exact: true })).toHaveValue('70');
+    await expect(page.getByRole('img', { name: 'Lienzo de edición' })).toHaveAttribute('viewBox', '0 0 400 600');
   });
 });

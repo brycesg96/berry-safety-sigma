@@ -3,9 +3,9 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import './location-fields.css';
 
-export type SelectOption = { value: string; label: string; description?: string; group?: string; searchResult?: boolean; searchOnly?: boolean; searchText?: string };
+export type SelectOption = { value: string; label: string; description?: string; icon?: ReactNode; group?: string; searchResult?: boolean; searchOnly?: boolean; searchText?: string };
 type Common = {
-  id?: string; options: readonly SelectOption[]; placeholder?: string; disabled?: boolean; icon?: ReactNode;
+  id?: string; options: readonly SelectOption[]; placeholder?: string; disabled?: boolean; icon?: ReactNode; compact?: boolean;
   searchable?: boolean; searchLabel?: string; onSearchChange?: (query:string)=>void; loading?:boolean; emptyMessage?:string; className?: string; 'aria-label'?: string;
   'aria-invalid'?: boolean; 'aria-required'?: boolean; 'aria-describedby'?: string;
 };
@@ -31,7 +31,7 @@ export function Select(props: Props) {
   const choose = (index: number) => {
     const choice = choices[index]; if (!choice) return;
     if (props.multiple) props.onChange(values.includes(choice.value) ? values.filter(value => value !== choice.value) : [...values, choice.value]);
-    else { if (choice.value !== props.value) props.onChange(choice.value); close(); trigger.current?.focus(); }
+    else { if (props.compact || choice.value !== props.value) props.onChange(choice.value); close(); trigger.current?.focus(); }
   };
   useEffect(() => { if (props.disabled) close(); }, [props.disabled]);
   useLayoutEffect(() => {
@@ -42,12 +42,12 @@ export function Select(props: Props) {
       const below = bottom - rect.bottom - 12, above = rect.top - top - 12;
       const groups = choices.filter((option,index)=>option.group && option.group!==choices[index-1]?.group).length;
       const desired = groups * 35 + choices.length * (matchMedia('(max-width: 600px)').matches ? 48 : 44) + 12 + (props.searchable ? 54 : 0) + (props.multiple ? 50 : 0);
-      const upwards = below < Math.min(210, desired) && above > below;
+      const upwards = props.compact || below < Math.min(210, desired) && above > below;
       setPlacement({ above: upwards, height: Math.max(100, Math.min(320, upwards ? above : below)) });
     };
     position(); window.addEventListener('resize', position); window.visualViewport?.addEventListener('resize', position);
     return () => { window.removeEventListener('resize', position); window.visualViewport?.removeEventListener('resize', position); };
-  }, [open, choices.length]);
+  }, [open, choices.length, props.compact]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) close(); };
@@ -65,7 +65,7 @@ export function Select(props: Props) {
   }, [open, active, listId, placement.height]);
   function keydown(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close(); trigger.current?.focus(); return; }
-    if (event.key === 'Tab') { if (open && !props.multiple && !props.searchable) choose(active); return; }
+    if (event.key === 'Tab') { if (open && !props.multiple && !props.searchable && !props.compact) choose(active); return; }
     if (['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(event.key) && !(event.currentTarget === input.current && [' ', 'Home', 'End'].includes(event.key))) {
       event.preventDefault();
       if (event.key === 'Enter' || event.key === ' ') { if (open) choose(active); else show(); }
@@ -85,7 +85,7 @@ export function Select(props: Props) {
     }
   }
   const label = props.multiple ? selectionLabels.length > 1 ? `${selectionLabels.length} seleccionados` : selectionLabels[0] || props.placeholder : selected[0]?.label || props.placeholder;
-  return <div className={`location-select ${props.className || ''}`} ref={root} onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close(); trigger.current?.focus(); } }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}>
+  return <div className={`location-select${props.compact ? ' location-select-compact' : ''} ${props.className || ''}`} ref={root} onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close(); trigger.current?.focus(); } }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}>
     <button id={id} ref={trigger} type="button" role="combobox" className={`location-select-trigger ${values.some(Boolean) ? 'has-value' : ''}`} disabled={blocked} data-value={props.multiple ? JSON.stringify(props.value) : props.value} aria-label={props['aria-label']} aria-invalid={props['aria-invalid']} aria-required={props['aria-required']} aria-describedby={[props['aria-describedby'], props.multiple ? summaryId : ''].filter(Boolean).join(' ') || undefined} aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? listId : undefined} aria-activedescendant={open && choices.length ? `${listId}-${active}` : undefined} onClick={() => open ? close() : show()} onKeyDown={keydown}>
       {props.icon && <span className="location-select-icon" aria-hidden="true">{props.icon}</span>}<span className="location-select-value">{label}</span><ChevronDown size={17} className="location-select-chevron" aria-hidden="true"/>
     </button>
@@ -93,7 +93,7 @@ export function Select(props: Props) {
     {open && <div className={`location-select-menu platform-select-menu ${placement.above ? 'opens-above' : ''}`} style={{ maxHeight: placement.height }}>
       {props.searchable && <div className="platform-select-search"><Search size={16} aria-hidden="true"/><input ref={input} type="search" aria-label={props.searchLabel || 'Buscar opciones'} placeholder="Buscar…" value={query} autoComplete="off" aria-controls={listId} aria-activedescendant={choices.length ? `${listId}-${active}` : undefined} onChange={event => { setQuery(event.target.value); setActive(0); props.onSearchChange?.(event.target.value); }} onKeyDown={keydown}/></div>}
       <div id={listId} role="listbox" aria-labelledby={id} aria-multiselectable={props.multiple || undefined} className="platform-select-options">
-        {choices.map((option, index) => <Fragment key={option.value}>{option.group && option.group !== choices[index-1]?.group && <div className="platform-select-group-heading" role="presentation" aria-hidden="true">{option.group}</div>}<button type="button" role="option" tabIndex={-1} aria-label={option.group ? `${option.label} · ${option.group}` : undefined} data-value={option.value} id={`${listId}-${index}`} aria-selected={values.includes(option.value)} className={`location-select-option ${index === active ? 'is-active' : ''} ${!option.value ? 'is-placeholder' : ''}`} onMouseEnter={() => setActive(index)} onPointerDown={event => { if (event.pointerType === 'mouse') event.preventDefault(); }} onClick={() => choose(index)}><span>{option.label}{option.description && <small>{option.description}</small>}</span>{values.includes(option.value) && option.value && <Check size={16} aria-hidden="true"/>}</button></Fragment>)}
+        {choices.map((option, index) => <Fragment key={option.value}>{option.group && option.group !== choices[index-1]?.group && <div className="platform-select-group-heading" role="presentation" aria-hidden="true">{option.group}</div>}<button type="button" role="option" tabIndex={-1} aria-label={option.group ? `${option.label} · ${option.group}` : undefined} data-value={option.value} id={`${listId}-${index}`} aria-selected={values.includes(option.value)} className={`location-select-option ${index === active ? 'is-active' : ''} ${!option.value ? 'is-placeholder' : ''}`} onMouseEnter={() => setActive(index)} onPointerDown={event => { if (event.pointerType === 'mouse') event.preventDefault(); }} onClick={() => choose(index)}>{option.icon && <span className="location-select-option-icon" aria-hidden="true">{option.icon}</span>}<span>{option.label}{option.description && <small>{option.description}</small>}</span>{values.includes(option.value) && option.value && <Check size={16} aria-hidden="true"/>}</button></Fragment>)}
       </div>
       {!choices.length && <p className="platform-select-empty" role="status">{props.loading?'Buscando…':props.emptyMessage||'Sin resultados para esta búsqueda.'}</p>}
       {props.multiple && <div className="platform-select-footer"><button type="button" disabled={!props.value.length} onClick={() => { trigger.current?.focus({ preventScroll: true }); props.onChange([]); setQuery(''); }}>Limpiar selección</button><button type="button" onClick={() => { close(); trigger.current?.focus(); }}>Listo</button></div>}

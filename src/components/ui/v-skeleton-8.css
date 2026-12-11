@@ -6,7 +6,11 @@
 .berry-loading-header .brand { color: var(--loading-ink); }
 .berry-loading-header .brand-symbol, .berry-loading-header .brand-dot { color: #607442; }
 .berry-loading-header .brand small { color: var(--loading-muted); }
-.berry-loading-wordmark { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 700; letter-spacing: -1px; }
+.berry-loading-wordmark { display:flex; align-items:center; flex-shrink:0; gap:10px; font-size:32px; font-weight:750; line-height:1; letter-spacing:-1px; }
+.berry-loading-wordmark > svg, .berry-loading-wordmark > div > span > span { color:#607442; }
+.berry-loading-wordmark small { display:block; margin-top:8px; color:var(--loading-muted); font-size:8px; font-weight:700; letter-spacing:.16em; }
+.berry-loading-header > img { height:56px; width:auto; flex-shrink:0; }
+@media(max-width:650px){.berry-loading-header > img{height:46px}}
 .berry-loading-state.is-full-page > .berry-loading-content { max-width: 1224px; margin: auto; }
 .berry-loading-status { display: flex; align-items: center; gap: 9px; margin: 0 0 20px; min-height: 24px; font-size: 13px; line-height: 1.6; color: var(--loading-muted); }
 .berry-loading-status::before { content: ''; width: 7px; height: 7px; flex: 0 0 7px; background: #607442; border-radius: 50%; }

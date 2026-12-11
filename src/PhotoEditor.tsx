@@ -1,19 +1,45 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ButtonHTMLAttributes, PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowUpRight, Check, Circle, Crop, Hand, Highlighter, LoaderCircle, Maximize, Minus, MousePointer2, Palette, PenLine, Plus, Redo2, RotateCcw, RotateCw, SlidersHorizontal, Square, Trash2, Type, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowUpRight, Check, Circle, Crop, Hand, LoaderCircle, Maximize, Minus, MousePointer2, Palette, PenLine, Plus, Redo2, RotateCcw, RotateCw, Square, Trash2, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Evidence } from './model';
+import { Select } from './Select';
 import { arrowHead, arrowShaftEnd, cropFromPoints, fullPhotoEdit, normalizedPhotoEdit, rotatedCrop, rotationMatrix, renderEditedPhoto, updatePhotoShape } from './photo-editing';
 import type { PhotoCrop, PhotoEdit, PhotoShape, Point } from './photo-editing';
 
-type Tool='select'|'pan'|'arrow'|'circle'|'rectangle'|'pen'|'highlight'|'text'|'crop';
+const figures = [
+ { id:'arrow', label:'Flecha', icon:ArrowUpRight },
+ { id:'circle', label:'Círculo', icon:Circle },
+ { id:'rectangle', label:'Cuadrado', icon:Square },
+] as const;
+type FigureTool = typeof figures[number]['id'];
+type Tool = 'select' | 'pan' | 'pen' | 'crop' | FigureTool;
 type Gesture={kind:'draw'|'move'|'resize';id:string;start:Point;original:PhotoShape;end?:'start'|'end';points?:Point[]}|{kind:'crop';anchor:Point}|{kind:'pan';x:number;y:number;left:number;top:number};
-const tools=[{id:'select',label:'Seleccionar',icon:MousePointer2},{id:'pen',label:'Lápiz',icon:PenLine},{id:'arrow',label:'Flecha',icon:ArrowUpRight},{id:'text',label:'Texto',icon:Type},{id:'crop',label:'Recortar',icon:Crop},{id:'circle',label:'Círculo',icon:Circle},{id:'rectangle',label:'Rectángulo',icon:Square},{id:'highlight',label:'Resaltador',icon:Highlighter},{id:'pan',label:'Mover imagen',icon:Hand}] as const;
+const directTools = [
+ { id:'select', label:'Seleccionar', icon:MousePointer2 },
+ { id:'pan', label:'Mover imagen', icon:Hand },
+ { id:'pen', label:'Lápiz', icon:PenLine },
+] as const;
+const strokeLevels = [
+ { value:'2', label:'Fino', preview:2 },
+ { value:'4', label:'Medio', preview:3.5 },
+ { value:'8', label:'Grueso', preview:5.5 },
+ { value:'16', label:'Muy grueso', preview:8 },
+] as const;
+
+function nearestStroke(stroke:number) {
+ return strokeLevels.reduce((nearest,level)=>Math.abs(Number(level.value)-stroke)<Math.abs(Number(nearest.value)-stroke)?level:nearest);
+}
+
+function StrokeSample({ width }: { width:number }) {
+ return <svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M4 10h14" stroke="currentColor" strokeWidth={width} strokeLinecap="round"/></svg>;
+}
 const colors=[{value:'#ef4444',name:'Rojo'},{value:'#f59e0b',name:'Ámbar'},{value:'#facc15',name:'Amarillo'},{value:'#16a34a',name:'Verde'},{value:'#2563eb',name:'Azul'},{value:'#ffffff',name:'Blanco'},{value:'#172f27',name:'Oscuro'}];
 
 export function PhotoEditor({photo,saving,onCancel,onSave}:{photo:Evidence;saving:boolean;onCancel:()=>void;onSave:(photo:Evidence)=>Promise<void>}){
  const[edit,setEdit]=useState<PhotoEdit|null>(null),[history,setHistory]=useState<PhotoEdit[]>([]),[future,setFuture]=useState<PhotoEdit[]>([]);
  const[tool,setTool]=useState<Tool>('select'),[selected,setSelected]=useState<string|null>(null),[color,setColor]=useState('#ef4444'),[thickness,setThickness]=useState(4);
- const[crop,setCrop]=useState<PhotoCrop|null>(null),[aspect,setAspect]=useState<number|null>(null),[text,setText]=useState(''),[error,setError]=useState('');
+ const [figure,setFigure]=useState<FigureTool>('arrow');
+ const[crop,setCrop]=useState<PhotoCrop|null>(null),[aspect,setAspect]=useState<number|null>(null),[error,setError]=useState('');
  const sourceRef=useRef<HTMLImageElement|null>(null),svgRef=useRef<SVGSVGElement>(null),layerRef=useRef<SVGGElement>(null),gesture=useRef<Gesture|null>(null);
  const stageRef=useRef<HTMLDivElement>(null),editorRef=useRef<HTMLDivElement>(null),[viewport,setViewport]=useState({width:600,height:400}),[zoom,setZoom]=useState(1);
  const[displayWidth,setDisplayWidth]=useState(600);
@@ -40,7 +66,11 @@ export function PhotoEditor({photo,saving,onCancel,onSave}:{photo:Evidence;savin
  const screen=rotatedCrop(view,current.rotation||0,current.width,current.height);
  const fit=Math.min(viewport.width/screen.width,viewport.height/screen.height),canvasWidth=screen.width*fit*zoom,canvasHeight=screen.height*fit*zoom;
  const handleSize=screen.width/displayWidth*7,shape=current.shapes.find(s=>s.id===selected);
- const textSelected=shape?.type==='text',size=textSelected?(shape.fontSize||24*unit)/unit:thickness;
+ const figureChoice=figures.find(option=>option.id===figure)!;
+ const FigureIcon=figureChoice.icon;
+ const stroke=shape ? shape.stroke/unit/(shape.type==='highlight'?3:1) : thickness;
+ const strokeChoice=nearestStroke(stroke);
+ const activeColor=shape?.color||color;
  function remember(){setHistory(items=>[...items.slice(-39),current]);setFuture([]);setError('');}
  function changeShape(changes:Partial<PhotoShape>){if(!selected)return;remember();setEdit(value=>value&&({...value,shapes:value.shapes.map(s=>s.id===selected?updatePhotoShape(s,changes):s)}));}
  function undo(){if(!history.length||saving)return;setFuture(items=>[...items,current]);setEdit(history[history.length-1]);setHistory(items=>items.slice(0,-1));setSelected(null);setTool('select');}
@@ -58,20 +88,15 @@ export function PhotoEditor({photo,saving,onCancel,onSave}:{photo:Evidence;savin
   if(tool==='crop'){gesture.current={kind:'crop',anchor:start};setCrop(cropFromPoints(start,start,cropAspect));return;}
   if(tool==='select'){setSelected(null);return;}
   if(current.shapes.length>=100){setError('Puedes añadir hasta 100 marcas por imagen.');return;}
-  if(tool==='text'&&!text.trim()){setError('Escribe el texto que quieres añadir y toca la imagen.');return;}
   remember();
-  const added:PhotoShape={id:crypto.randomUUID(),type:tool,x1:start.x,y1:start.y,x2:start.x,y2:start.y,color,stroke:(tool==='highlight'?thickness*3:thickness)*unit};
-  if(tool==='pen'||tool==='highlight')added.points=[start];
-  if(tool==='text'){
-   const font=24*unit,width=Math.min(view.width,Math.max(font,text.trim().length*font*.58)),height=Math.min(font*1.2,view.height);
-   added.x1=Math.max(view.x,Math.min(start.x,view.x+view.width-width));added.y1=Math.max(view.y,Math.min(start.y,view.y+view.height-height));added.x2=added.x1+width;added.y2=added.y1+height;added.fontSize=font;added.text=text.trim();
-  }
+  const added:PhotoShape={id:crypto.randomUUID(),type:tool,x1:start.x,y1:start.y,x2:start.x,y2:start.y,color,stroke:thickness*unit};
+  if(tool==='pen')added.points=[start];
   setEdit(value=>value&&({...value,shapes:[...value.shapes,added]}));setSelected(added.id);
-  if(tool==='text'){setTool('select');gesture.current=null;}else gesture.current={kind:'draw',id:added.id,start,original:added};
+  gesture.current={kind:'draw',id:added.id,start,original:added};
  }
  function beginShape(event:ReactPointerEvent,target:PhotoShape,end?:'start'|'end'){
   if(tool!=='select'||saving||event.button!==0)return;
-  event.stopPropagation();remember();setSelected(target.id);setColor(target.color);setThickness(Math.max(2,Math.min(16,target.stroke/unit/(target.type==='highlight'?3:1))));if(target.type==='text')setText(target.text||'');
+  event.stopPropagation();remember();setSelected(target.id);setColor(target.color);setThickness(Number(nearestStroke(target.stroke/unit/(target.type==='highlight'?3:1)).value));
   capture(event);gesture.current={kind:end?'resize':'move',id:target.id,start:point(event),original:target,end};
  }
  function move(event:ReactPointerEvent<SVGSVGElement>){
@@ -87,6 +112,9 @@ export function PhotoEditor({photo,saving,onCancel,onSave}:{photo:Evidence;savin
    points=[...points,p];active.points=points;
    const xs=points.map(value=>value.x),ys=points.map(value=>value.y);
    updated={...original,points,x1:Math.min(...xs),x2:Math.max(...xs),y1:Math.min(...ys),y2:Math.max(...ys)};
+  }else if(active.kind==='draw'&&original.type==='rectangle'){
+   const square=cropFromPoints(active.start,p,1);
+   updated={...original,x1:square.x,y1:square.y,x2:square.x+square.width,y2:square.y+square.height};
   }else if(active.kind==='move'){
    const dx=Math.max(-Math.min(original.x1,original.x2),Math.min(current.width-Math.max(original.x1,original.x2),p.x-active.start.x)),dy=Math.max(-Math.min(original.y1,original.y2),Math.min(current.height-Math.max(original.y1,original.y2),p.y-active.start.y));
    updated=updatePhotoShape(original,{x1:original.x1+dx,x2:original.x2+dx,y1:original.y1+dy,y2:original.y2+dy});
@@ -97,7 +125,7 @@ export function PhotoEditor({photo,saving,onCancel,onSave}:{photo:Evidence;savin
   const active=gesture.current;gesture.current=null;if(svgRef.current?.hasPointerCapture(event.pointerId))svgRef.current.releasePointerCapture(event.pointerId);
   if(active?.kind==='draw'){setEdit(value=>value&&({...value,shapes:value.shapes.filter(s=>s.id!==active.id||Math.hypot(s.x2-s.x1,s.y2-s.y1)>=unit*3)}));setTool('select');}
  }
- function choose(next:Tool){setTool(next);setSelected(null);gesture.current=null;setError('');if(next==='crop')setCrop(current.crop);if(next==='highlight')setColor('#facc15');}
+ function choose(next:Tool){setTool(next);setSelected(null);gesture.current=null;setError('');if(next==='crop')setCrop(current.crop);}
  function scaleSelected(factor:number){
   if(!shape)return;const cx=(shape.x1+shape.x2)/2,cy=(shape.y1+shape.y2)/2,hx=Math.abs(shape.x2-shape.x1)/2,hy=Math.abs(shape.y2-shape.y1)/2;
   const limited=Math.min(factor,hx?Math.min(cx,current.width-cx)/hx:factor,hy?Math.min(cy,current.height-cy)/hy:factor);
@@ -126,19 +154,32 @@ export function PhotoEditor({photo,saving,onCancel,onSave}:{photo:Evidence;savin
 
   <div className="photo-editor-dock">
   <div className="photo-editor-context">
-  {(tool==='text'||textSelected)&&<label className="photo-text-entry">Texto de la marca<input type="text" aria-label="Texto de la marca" maxLength={140} value={textSelected?shape.text||'':text} disabled={saving} onChange={event=>{setText(event.target.value);if(textSelected)changeShape({text:event.target.value});}} placeholder="Escribe una nota breve"/></label>}
   {tool==='crop'&&<div className="photo-crop-presets" role="group" aria-label="Proporción del recorte">{[{label:'Libre',value:null},{label:'Cuadrado',value:1},{label:'4:3',value:4/3},{label:'16:9',value:16/9}].map(item=><EditorButton key={item.label} type="button" disabled={saving} aria-pressed={aspect===item.value} onClick={()=>{setAspect(item.value);if(item.value){const ratio=[90,270].includes(current.rotation||0)?1/item.value:item.value,width=Math.min(current.width,current.height*ratio),height=width/ratio;setCrop({x:(current.width-width)/2,y:(current.height-height)/2,width,height});}}}>{item.label}</EditorButton>)}</div>}
   {tool==='crop'&&<div className="photo-crop-actions"><EditorButton type="button" className="button button-outline" disabled={saving} onClick={()=>setTool('select')}>Cancelar recorte</EditorButton><EditorButton type="button" className="button button-primary" disabled={saving||!crop||crop.width<8||crop.height<8} onClick={()=>{if(!crop)return;remember();setEdit({...current,crop});setTool('select');setSelected(null);setZoom(1);}}><Crop size={16}/>Aplicar recorte</EditorButton></div>}
   </div>
-  <div className="photo-editor-settings"><div className="photo-palette-row"><div className="photo-color-options" role="group" aria-label="Colores de las marcas">{colors.map(item=><button type="button" key={item.value} aria-label={item.name} aria-pressed={(shape?.color||color)===item.value} disabled={saving} style={{background:item.value}} onClick={()=>{setColor(item.value);changeShape({color:item.value});}}/>)}</div><label className="photo-custom-color" title="Color personalizado"><Palette size={16} aria-hidden="true"/><span className="photo-current-color" aria-hidden="true" style={{background:shape?.color||color}}/><input aria-label="Color de la marca" type="color" value={shape?.color||color} disabled={saving} onChange={event=>{setColor(event.target.value);changeShape({color:event.target.value});}}/></label></div><div className="photo-stroke-controls"><label title={textSelected?'Tamaño del texto':'Grosor de la marca'}>{textSelected?<Type size={16} aria-hidden="true"/>:<SlidersHorizontal size={16} aria-hidden="true"/>}<input aria-label={textSelected?'Tamaño del texto':'Grosor de la marca'} type="range" min={textSelected?12:2} max={textSelected?64:16} step={1} value={Math.round(textSelected?size:shape?shape.stroke/unit/(shape.type==='highlight'?3:1):thickness)} disabled={saving} onChange={event=>{const value=Number(event.target.value);if(textSelected)changeShape({fontSize:value*unit,y2:shape.y1+value*unit*1.2});else{setThickness(value);changeShape({stroke:value*unit*(shape?.type==='highlight'?3:1)});}}}/><output>{Math.round(textSelected?size:shape?shape.stroke/unit/(shape.type==='highlight'?3:1):thickness)}</output></label><div className="photo-shape-actions"><EditorButton aria-label="Reducir figura" title="Reducir figura" disabled={!shape||saving} onClick={()=>scaleSelected(.85)}><Minus size={17}/></EditorButton><EditorButton aria-label="Ampliar figura" title="Ampliar figura" disabled={!shape||saving} onClick={()=>scaleSelected(1.15)}><Plus size={17}/></EditorButton><EditorButton aria-label="Eliminar figura" title="Eliminar figura" disabled={!shape||saving} onClick={remove}><Trash2 size={17}/></EditorButton></div></div></div>
-  <label className="photo-brightness">Brillo
-   <input aria-label="Brillo" type="range" min={50} max={150} value={current.brightness ?? 100} disabled={saving}
-    onChange={event=>{remember();setEdit({...current,brightness:Number(event.target.value)});}}/>
-   <output>{current.brightness ?? 100}%</output>
-  </label>
-  <div className="photo-editor-toolbar" role="group" aria-label="Herramientas de imagen">{tools.map(item=><EditorButton key={item.id} type="button" aria-label={item.label} title={item.label} aria-pressed={tool===item.id} disabled={saving} onClick={()=>choose(item.id)}><item.icon size={20}/></EditorButton>)}<EditorButton type="button" aria-label="Girar imagen 90 grados" title="Girar 90°" disabled={saving} onClick={()=>{remember();setEdit({...current,rotation:((current.rotation||0)+90)%360});setTool('select');setSelected(null);setZoom(1);}}><RotateCw size={20}/></EditorButton></div>
+  <div className="photo-editor-toolbar" role="group" aria-label="Herramientas de imagen">
+   {directTools.map(item=><EditorButton key={item.id} aria-label={item.label} title={item.label} aria-pressed={tool===item.id} disabled={saving} onClick={()=>choose(item.id)}><item.icon size={20}/></EditorButton>)}
+   <Select compact className={tool===figure?'photo-tool-selected':undefined} aria-label={`Figuras: ${figureChoice.label}`} disabled={saving}
+    value={figure} icon={<FigureIcon size={20}/>}
+    options={figures.map(item=>({value:item.id,label:item.label,icon:<item.icon size={19}/>}))}
+    onChange={value=>{const next=figures.find(item=>item.id===value);if(next){setFigure(next.id);choose(next.id);}}}/>
+   <Select compact className="photo-color-menu" aria-label={`Color de la marca: ${colors.find(item=>item.value===activeColor)?.name||'Personalizado'}`} disabled={saving}
+    value={activeColor} icon={<><Palette size={20}/><span className="photo-current-color" style={{background:activeColor}}/></>}
+    options={colors.map(item=>({value:item.value,label:item.name,icon:<span className="photo-color-swatch" style={{background:item.value}}/>}))}
+    onChange={value=>{setColor(value);if(value!==activeColor)changeShape({color:value});}}/>
+   <Select compact className="photo-stroke-menu" aria-label={`Grosor de la marca: ${strokeChoice.label}`} disabled={saving}
+    value={strokeChoice.value} icon={<StrokeSample width={strokeChoice.preview}/>}
+    options={strokeLevels.map(level=>({...level,icon:<StrokeSample width={level.preview}/>}))}
+    onChange={value=>{const size=Number(value);setThickness(size);if(size!==stroke)changeShape({stroke:size*unit*(shape?.type==='highlight'?3:1)});}}/>
+   <EditorButton aria-label="Recortar" title="Recortar" aria-pressed={tool==='crop'} disabled={saving} onClick={()=>choose('crop')}><Crop size={20}/></EditorButton>
+   <EditorButton aria-label="Girar imagen 90 grados" title="Girar 90°" disabled={saving} onClick={()=>{remember();setEdit({...current,rotation:((current.rotation||0)+90)%360});setTool('select');setSelected(null);setZoom(1);}}><RotateCw size={20}/></EditorButton>
+  </div>
   {error&&<p className="error-message" role="alert">{error}</p>}
-  <footer className="photo-editor-footer"><EditorButton type="button" className="photo-editor-cancel" aria-label="Cancelar edición" title="Cancelar edición" disabled={saving} onClick={onCancel}><X size={22}/></EditorButton><p className="photo-tool-status" role="status">{tools.find(item=>item.id===tool)?.label}</p><EditorButton type="button" className="button button-primary" aria-label="Guardar cambios" disabled={saving||tool==='crop'} onClick={async()=>{try{setError('');if(!sourceRef.current)throw new Error('Espera a que cargue la imagen.');await onSave({...photo,originalData:photo.originalData||photo.data,data:renderEditedPhoto(sourceRef.current,current),editState:current});}catch(problem){setError(problem instanceof Error?problem.message:'No se pudieron guardar los cambios.');}}}>{saving?<LoaderCircle size={16} className="spin"/>:<Check size={16}/>}<span>{saving?'Guardando…':'Guardar'}</span></EditorButton></footer>
+  <footer className="photo-editor-footer"><EditorButton type="button" className="photo-editor-cancel" aria-label="Cancelar edición" title="Cancelar edición" disabled={saving} onClick={onCancel}><X size={22}/></EditorButton>{tool==='select'&&shape?<div className="photo-shape-actions" role="group" aria-label="Ajustar marca seleccionada">
+   <EditorButton aria-label="Reducir figura" title="Reducir figura" disabled={saving} onClick={()=>scaleSelected(.85)}><Minus size={17}/></EditorButton>
+   <EditorButton aria-label="Ampliar figura" title="Ampliar figura" disabled={saving} onClick={()=>scaleSelected(1.15)}><Plus size={17}/></EditorButton>
+   <EditorButton aria-label="Eliminar figura" title="Eliminar figura" disabled={saving} onClick={remove}><Trash2 size={17}/></EditorButton>
+   </div>:<p className="photo-tool-status" role="status">{tool==='crop'?'Recortar':figures.find(item=>item.id===tool)?.label||directTools.find(item=>item.id===tool)?.label}</p>}<EditorButton type="button" className="button button-primary" aria-label="Guardar cambios" disabled={saving||tool==='crop'} onClick={async()=>{try{setError('');if(!sourceRef.current)throw new Error('Espera a que cargue la imagen.');await onSave({...photo,originalData:photo.originalData||photo.data,data:renderEditedPhoto(sourceRef.current,current),editState:current});}catch(problem){setError(problem instanceof Error?problem.message:'No se pudieron guardar los cambios.');}}}>{saving?<LoaderCircle size={16} className="spin"/>:<Check size={16}/>}<span>{saving?'Guardando…':'Guardar'}</span></EditorButton></footer>
   </div>
  </div>;
 }

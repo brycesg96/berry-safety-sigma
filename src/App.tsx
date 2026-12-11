@@ -497,21 +497,22 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
   const dateRange = inspectionDateRange(dateFilter, inspectionListToday(), dateFrom, dateTo);
   const invalidDateRange = !!dateRange.from && !!dateRange.to && dateRange.from > dateRange.to;
   const matchingInspections = inspections.filter(item => !invalidDateRange && matchesInspectionDate(item.date, dateRange) && searchText(`${item.facility} ${item.area} ${responsibleAreas(item, accounts)} ${item.responsibles.map(person => `${person.name} ${person.email}`).join(' ')}`).includes(searchText(query)));
-  const visibleInspections = matchingInspections.filter(item => filter === 'all' || inspectionState(item) === filter);
-  const listCounts = { all: matchingInspections.length, draft: 0, pending: 0, review: 0, closed: 0 };
+  const visibleInspections = matchingInspections.filter(item => filter === 'all' ? inspectionState(item) !== 'closed' : inspectionState(item) === filter);
+  const listCounts = { all: 0, draft: 0, pending: 0, review: 0, closed: 0 };
   for (const item of matchingInspections) listCounts[inspectionState(item)]++;
+  listCounts.all = matchingInspections.length - listCounts.closed;
   const inboxIcons = { pending: Inbox, overdue: CalendarX2, soon: Clock3, review: Send, closed: FileCheck2 };
   const listStates = [
-    { value: 'all', label: 'Todas tus inspecciones', icon: <ClipboardList size={22}/> },
+    { value: 'all', label: 'Inspecciones abiertas', icon: <ClipboardList size={22}/> },
     { value: 'draft', label: 'Borradores', icon: <Pencil size={22}/> },
     { value: 'pending', label: 'En espera de respuesta', icon: <ClipboardCheck size={22}/> },
-    { value: 'review', label: 'Correcciones por Validar', icon: <Search size={22}/> },
+    { value: 'review', label: 'Buzón de entrada', icon: <Inbox size={22}/> },
     { value: 'closed', label: 'Cerradas', icon: <FileCheck2 size={22}/> },
   ] as const;
 
   const counts = { alta: draft.observations.filter(o => o.severity === 'alta').length, media: draft.observations.filter(o => o.severity === 'media').length, baja: draft.observations.filter(o => o.severity === 'baja').length };
   const following = view === 'followup' && followUp;
-  const breadcrumbSection = following ? followUpOrigin === 'received' ? inspectionClosed(following) ? 'Cerradas' : needsReview(following) ? 'Correcciones Enviadas' : 'Bandeja de Entrada' : inspectionClosed(following) ? 'Inspecciones cerradas' : needsReview(following) ? 'Correcciones por Validar' : 'En espera de respuesta' : view === 'editor' ? 'Nueva inspección' : view === 'admin' ? 'Administración' : view === 'documents' ? 'Yo Seguro' : view === 'received' ? 'Buzón de Inspecciones' : 'Mis inspecciones';
+  const breadcrumbSection = following ? followUpOrigin === 'received' ? inspectionClosed(following) ? 'Cerradas' : needsReview(following) ? 'Correcciones Enviadas' : 'Bandeja de Entrada' : inspectionClosed(following) ? 'Inspecciones cerradas' : needsReview(following) ? 'Buzón de entrada' : 'En espera de respuesta' : view === 'editor' ? 'Nueva inspección' : view === 'admin' ? 'Administración' : view === 'documents' ? 'Yo Seguro' : view === 'received' ? 'Buzón de Inspecciones' : 'Mis inspecciones';
 
 
   return <AccountDirectory.Provider value={cloud ? accounts : undefined}><div className="app-shell" spellCheck={false}>
@@ -598,7 +599,31 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
           <div className="list-card liquid-glass-card workspace-collection"><LiquidGlassSurface/><div className="list-toolbar inspection-list-toolbar"><div className="search-box"><Search size={18} aria-hidden="true"/><input aria-label="Buscar inspecciones" placeholder="Buscar por instalación, por área, responsable" value={query} onChange={e => setQuery(e.target.value)} /></div><div className="inspection-date-filter"><CalendarDays size={18} aria-hidden="true"/><Select aria-label="Filtrar por fecha de inspección" value={dateFilter} onChange={value => setDateFilter(value as InspectionDateFilter)} options={[{value:'all',label:'Todas las fechas'},{value:'today',label:'Hoy'},{value:'week',label:'Esta semana'},{value:'month',label:'Este mes'},{value:'last30',label:'Últimos 30 días'},{value:'custom',label:'Rango de fechas'}]}/></div><button type="button" className="text-button clear-inspection-filters" disabled={!query && filter === 'all' && dateFilter === 'all'} onClick={() => { setFilter('all'); setDateFilter('all'); setDateFrom(''); setDateTo(''); setQuery(''); }}>Limpiar filtros</button></div>
           {dateFilter === 'custom' && <div className="inspection-date-range"><Field label="Desde">{props => <DatePicker {...props} value={dateFrom} onChange={date => setDateFrom(date)}/>}</Field><Field label="Hasta">{props => <DatePicker {...props} value={dateTo} onChange={date => setDateTo(date)}/>}</Field><p className={invalidDateRange ? 'error-message' : 'field-hint'} role={invalidDateRange ? 'alert' : undefined}>{invalidDateRange ? 'La fecha inicial debe ser anterior o igual a la fecha final.' : 'Se utiliza la fecha en que se realizó la inspección.'}</p></div>}
 
-          <div className="inspection-list">{visibleInspections.map(item => <div className="inspection-list-row" data-inspection-state={inspectionClosed(item)?'closed':needsReview(item)?'review':item.delivery?'pending':'draft'} key={item.id}><div className="list-building"><Building2 size={23} /></div><div className="inspection-list-info"><strong className="list-inspected-area">{inspectionLocationLabel(item) || item.facility || 'Inspección sin título'}</strong><span className="list-responsibles">{item.responsibles.map(person => person.name.trim()).filter(Boolean).join(', ') || 'Responsable sin asignar'}</span><span className="list-responsible-areas">{responsibleAreas(item, accounts) || 'Área del responsable sin registrar'}</span><small>{formatDate(item.date)} · {formatInspectionTime(item.inspectionTime, item.inspectionPeriod) || 'Hora sin registrar'} — {item.observations.length} {item.observations.length === 1 ? 'observación' : 'observaciones'}</small><span className="registration-list-code">{confirmedInspectionCode(item) ? `Número de registro: ${confirmedInspectionCode(item)}` : 'Número de registro: pendiente de envío'}</span></div><span className={`list-status ${inspectionClosed(item) || item.status === 'ready' ? 'status-ready' : ''}`}>{workflowLabel(item)}</span><button className="button button-outline" disabled={!canCreate && !item.delivery} onClick={() => { if (item.delivery) { openFollowUp(item, 'list'); return; } void resumeDraft(item); }}>{item.delivery ? 'Revisar informe' : item.status === 'ready' ? 'Ver informe' : 'Continuar'}<ArrowRight size={15} /></button>{canCreate && !item.delivery && <button className="icon-button delete-button" aria-label={`Eliminar inspección ${inspectionLocationLabel(item) || item.facility || 'sin título'}`} onClick={() => setDeleteTarget(item)}><Trash2 size={17} /></button>}</div>)}</div>
+          <div className="inspection-list inspection-list--owned">{visibleInspections.map(item => {
+            const state = inspectionState(item);
+            const title = inspectionLocationLabel(item) || item.facility || 'Inspección sin título';
+            const code = confirmedInspectionCode(item);
+            return <article className="inspection-list-row" data-inspection-state={state} key={item.id}>
+              <div className="inspection-card-top">
+                <span className={`list-status ${state === 'closed' || item.status === 'ready' ? 'status-ready' : ''}`}>{workflowLabel(item)}</span>
+                <span className="registration-list-code">{code ? `Número de registro: ${code}` : 'Número de registro: pendiente de envío'}</span>
+              </div>
+              <div className="inspection-list-info">
+                <h3 className="list-inspected-area">{title}</h3>
+                <dl className="inspection-card-people">
+                  <div><dt>Responsables</dt><dd className="list-responsibles">{item.responsibles.map(person => person.name.trim()).filter(Boolean).join(', ') || 'Responsable sin asignar'}</dd></div>
+                  <div><dt>Área del responsable</dt><dd className="list-responsible-areas">{responsibleAreas(item, accounts) || 'Área del responsable sin registrar'}</dd></div>
+                </dl>
+              </div>
+              <div className="inspection-card-footer">
+                <small><CalendarDays size={15} aria-hidden="true"/>{formatDate(item.date)} · {formatInspectionTime(item.inspectionTime, item.inspectionPeriod) || 'Hora sin registrar'} · {item.observations.length} {item.observations.length === 1 ? 'observación' : 'observaciones'}</small>
+                <div className="inspection-card-actions">
+                  <button className="button button-outline" disabled={!canCreate && !item.delivery} onClick={() => { if (item.delivery) { openFollowUp(item, 'list'); return; } void resumeDraft(item); }}>{item.delivery ? 'Revisar informe' : item.status === 'ready' ? 'Ver informe' : 'Continuar'}<ArrowRight size={15} aria-hidden="true"/></button>
+                  {canCreate && !item.delivery && <button className="icon-button delete-button" aria-label={`Eliminar inspección ${title}`} onClick={() => setDeleteTarget(item)}><Trash2 size={17} aria-hidden="true"/></button>}
+                </div>
+              </div>
+            </article>;
+          })}</div>
           {visibleInspections.length === 0 && <div className="empty-list"><ContainerScroll titleComponent={<><h3>No encontramos inspecciones</h3><p>{canCreate ? 'Prueba con otra búsqueda o crea una nueva inspección.' : 'Prueba con otra búsqueda o consulta tus accesos con el administrador.'}</p></>}> <Search size={32} /></ContainerScroll></div>}</div>
         </>}
       </main>

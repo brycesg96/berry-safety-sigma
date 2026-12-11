@@ -14,7 +14,7 @@ for (const width of [1366, 390]) test(`el cristal conserva escritura, guardado y
   await objective.fill('Verificar las rutas de evacuación y los equipos.');
   await expect(objective).toBeFocused();
   await saveAndOpenList(page);
-  const all = page.getByRole('button', { name: 'Todas tus inspecciones: 1', exact: true });
+  const all = page.getByRole('button', { name: 'Inspecciones abiertas: 1', exact: true });
   const drafts = page.getByRole('button', { name: 'Borradores: 1', exact: true });
   await expect(all).toHaveAttribute('aria-pressed', 'true');
   await drafts.focus(); await drafts.press('Space');

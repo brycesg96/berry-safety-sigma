@@ -58,7 +58,7 @@ test('lista responsables y sus áreas, y busca instalación, área y responsable
   const workshop = rows.filter({ hasText: 'Taller de bombas' });
   await expect(workshop.locator('.list-responsibles')).toHaveText('María Salazar, Ana Castillo');
   await expect(workshop.locator('.list-responsible-areas')).toHaveText('Operaciones / Prevención de Riesgos');
-  await expect(workshop.locator('small')).toHaveText(/07 nov\.? 2026 · 09:15 PM — 2 observaciones/);
+  await expect(workshop.locator('small')).toHaveText(/07 nov\.? 2026 · 09:15 PM · 2 observaciones/);
   await expect(rows.filter({ hasText: 'Almacén central' }).locator('small')).toContainText('1 observación');
   await expect(rows.filter({ hasText: 'Patio de maniobras' }).locator('.list-responsible-areas')).toHaveText('Mantenimiento');
 
@@ -129,7 +129,14 @@ for (const width of [1366, 390]) test(`tarjetas seleccionables combinan estados,
   const rows = page.locator('.inspection-list-row'), group = page.getByRole('group', { name: 'Filtrar inspecciones por estado', exact: true });
   await expect(page.getByRole('list', { name: 'Qué puedes hacer en tus inspecciones', exact: true }).getByRole('listitem')).toHaveCount(4);
   let activeTone = '';
-  await expect(group.getByRole('button')).toHaveCount(5); await expect(rows).toHaveCount(5); await expect(inspectionFilterButton(page, 'all')).toHaveAttribute('aria-pressed', 'true');
+  await expect(group.getByRole('button')).toHaveCount(5); await expect(rows).toHaveCount(3);
+  if (width === 390) {
+    const inbox = inspectionFilterButton(page, 'review'), closed = inspectionFilterButton(page, 'closed');
+    const [inboxBox, closedBox] = await Promise.all([inbox.boundingBox(), closed.boundingBox()]);
+    expect(closedBox?.y).toBe(inboxBox?.y);
+    expect(closedBox?.width).toBe(inboxBox?.width);
+  }
+  await expect(rows.filter({ hasText: 'Corrección de bombas' }).locator('.inspection-card-top .list-status')).toHaveText('En espera de respuesta'); await expect(inspectionFilterButton(page, 'all')).toHaveAttribute('aria-pressed', 'true');
   for (const [key, count] of [['draft', 1], ['pending', 1], ['review', 1], ['closed', 2]] as const) {
     await expect(inspectionFilterButton(page, key).locator('strong')).toHaveText(String(count)); await selectInspectionFilter(page, key); await expect(rows).toHaveCount(count); await expect(inspectionFilterButton(page, key)).toHaveAttribute('aria-pressed', 'true');
     if (key === 'pending') activeTone = await inspectionFilterButton(page, key).evaluate(element => getComputedStyle(element).backgroundColor);
@@ -146,11 +153,11 @@ for (const width of [1366, 390]) test(`tarjetas seleccionables combinan estados,
   await expect(page.getByLabel('Filtrar por estado')).toHaveCount(0); await expect(page.locator('.local-storage-note')).toHaveCount(0);
   const dates = page.getByRole('combobox', { name: 'Filtrar por fecha de inspección', exact: true }); await selectValue(dates, 'today'); await expect(rows).toHaveCount(0); await expect(inspectionFilterButton(page, 'pending').locator('strong')).toHaveText('0');
   await selectInspectionFilter(page, 'all'); await expect(rows).toHaveCount(1); await expect(rows).toContainText('Borrador de hoy');
-  await selectValue(dates, 'week'); await expect(rows).toHaveCount(3); await selectValue(dates, 'month'); await expect(rows).toHaveCount(4); await selectValue(dates, 'last30'); await expect(rows).toHaveCount(5);
-  await selectValue(dates, 'custom'); await page.getByLabel('Desde', { exact: true }).fill('2026-11-01'); await page.getByLabel('Hasta', { exact: true }).fill('2026-11-14'); await expect(rows).toHaveCount(3);
+  await selectValue(dates, 'week'); await expect(rows).toHaveCount(3); await selectValue(dates, 'month'); await expect(rows).toHaveCount(3); await selectValue(dates, 'last30'); await expect(rows).toHaveCount(3);
+  await selectValue(dates, 'custom'); await page.getByLabel('Desde', { exact: true }).fill('2026-11-01'); await page.getByLabel('Hasta', { exact: true }).fill('2026-11-14'); await expect(rows).toHaveCount(2);
   await selectInspectionFilter(page, 'pending'); await page.getByRole('textbox', { name: 'Buscar inspecciones', exact: true }).fill('MANTENIMIENTO'); await expect(rows).toHaveCount(1); await expect(rows).toContainText('Corrección de bombas');
   await page.getByLabel('Desde', { exact: true }).fill('2026-11-15'); await expect(page.getByRole('alert')).toContainText('fecha inicial'); await expect(rows).toHaveCount(0);
-  await page.getByRole('button', { name: 'Limpiar filtros', exact: true }).click(); await expect(rows).toHaveCount(5); await expect(dates).toHaveText('Todas las fechas'); await expect(inspectionFilterButton(page, 'all')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Limpiar filtros', exact: true }).click(); await expect(rows).toHaveCount(3); await expect(dates).toHaveText('Todas las fechas'); await expect(inspectionFilterButton(page, 'all')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await group.screenshot({ path: test.info().outputPath(`estados-${width}.png`) }); await page.locator('.inspection-list-toolbar').screenshot({ path: test.info().outputPath(`filtro-fechas-${width}.png`) });
   expect(await storedSnapshot(page)).toBe(before);

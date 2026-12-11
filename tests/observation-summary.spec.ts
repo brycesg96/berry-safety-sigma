@@ -53,7 +53,8 @@ test('la galería permite editar la octava foto y conserva el texto y las demás
   await detail.getByRole('button', { name: 'Ver foto 8 de observación 2', exact: true }).click();
   await page.getByRole('button', { name: 'Editar imagen', exact: true }).click();
   const canvas = page.getByRole('img', { name: 'Lienzo de edición', exact: true }); await expect(canvas).toBeVisible();
-  await page.getByRole('button', { name: 'Flecha', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Figuras:/ }).click();
+  await page.getByRole('option', { name: 'Flecha', exact: true }).click();
   const bounds = (await canvas.boundingBox())!;
   await page.mouse.move(bounds.x + bounds.width * .2, bounds.y + bounds.height * .2); await page.mouse.down();
   await page.mouse.move(bounds.x + bounds.width * .7, bounds.y + bounds.height * .65, { steps: 5 }); await page.mouse.up();

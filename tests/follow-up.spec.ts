@@ -72,7 +72,7 @@ test('destinatario envía evidencias y solo el inspector puede convertir el esta
   await expect(card.locator('.observation-heading .list-status')).toHaveText('Pendiente');await expect(card.getByRole('button',{name:'Guardar Avance',exact:true})).toHaveCount(0);
  }
  await page.reload();await openReceived(page);await expect(cards.first().getByLabel('Acción realizada')).toHaveValue('Corrección 1 realizada');
- await switchTo(page,'demo-admin');await openReview(page);await expect(page.locator('.breadcrumbs')).toContainText('Correcciones por Validar');
+ await switchTo(page,'demo-admin');await openReview(page);await expect(page.locator('.breadcrumbs')).toContainText('Buzón de entrada');
  await cards.first().getByRole('button',{name:'Aprobar levantamiento',exact:true}).click();await expect(cards.first().locator('.observation-heading .list-status')).toHaveText('Ejecutado');
  await expect(page.getByRole('tab',{name:'Observación 1',exact:true})).toHaveAttribute('data-state','executed');
  await page.getByRole('tab',{name:'Observación 2',exact:true}).click();

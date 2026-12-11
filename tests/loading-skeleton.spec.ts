@@ -10,8 +10,8 @@ for (const width of [1440, 390]) test(`el arranque muestra la identidad de Berry
   try {
     await page.goto('./?acceso=cuenta', { waitUntil: 'commit' });
     const startup = page.locator('.berry-bootstrap');
-    await expect(startup.getByRole('status')).toHaveText('Preparando Berry Safety…');
-    await expect(startup.locator('.berry-skeleton-access')).toBeVisible();
+    await expect(startup.getByRole('status')).toHaveText('Preparando tu espacio de trabajo…');
+    await expect(startup.locator('.berry-skeleton-chrome')).toBeVisible();
     await expect(startup.locator('input,button,a')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expectAccessible(page);
@@ -36,7 +36,7 @@ for (const width of [320, 390, 768, 1440]) test(`las siluetas esperan la consult
     const loading = page.locator('.berry-loading-state');
     await expect(loading.getByRole('status')).toHaveText('Preparando tu espacio de trabajo…');
     await expect(loading.locator('.berry-skeleton-chrome')).toBeVisible();
-    await expect(loading.locator('button,input,textarea,a,[tabindex]')).toHaveCount(0);
+    await expect(loading.locator('.berry-skeleton-frame').locator('button,input,textarea,a,[tabindex]')).toHaveCount(0);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect.poll(() => loading.locator('.berry-skeleton-frame').evaluate(el => getComputedStyle(el, '::after').animationName)).toBe('berry-skeleton-shimmer');
     await expectAccessible(page);

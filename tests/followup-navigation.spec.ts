@@ -225,7 +225,7 @@ test('el responsable edita sus evidencias y la edición se bloquea al enviarlas 
  const data=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=600;canvas.height=400;const ctx=canvas.getContext('2d')!;ctx.fillStyle='#e7efdb';ctx.fillRect(0,0,600,400);return canvas.toDataURL('image/png').split(',')[1];});
  await page.getByRole('textbox',{name:'Acción realizada',exact:true}).fill('Se corrigió y señalizó el área.');
  await page.getByLabel('Añadir evidencias del levantamiento',{exact:true}).setInputFiles({name:'correccion.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
- await page.getByRole('button',{name:/^Ver levantamiento/}).click();await page.getByRole('button',{name:'Editar imagen',exact:true}).click();await page.getByRole('button',{name:'Rectángulo',exact:true}).click();
+ await page.getByRole('button',{name:/^Ver levantamiento/}).click();await page.getByRole('button',{name:'Editar imagen',exact:true}).click();await page.getByRole('combobox',{name:/^Figuras:/}).click();await page.getByRole('option',{name:'Cuadrado',exact:true}).click();
  const rect=(await page.getByRole('img',{name:'Lienzo de edición',exact:true}).boundingBox())!;await page.mouse.move(rect.x+rect.width*.2,rect.y+rect.height*.2);await page.mouse.down();await page.mouse.move(rect.x+rect.width*.7,rect.y+rect.height*.7,{steps:6});await page.mouse.up();
  await page.getByRole('button',{name:'Guardar cambios',exact:true}).click();await page.getByRole('button',{name:'Cerrar ventana',exact:true}).click();
  await page.getByRole('button',{name:'Guardar Avance',exact:true}).click();await expect(page.getByText('Avance guardado.',{exact:true})).toBeVisible();
