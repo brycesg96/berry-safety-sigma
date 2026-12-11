@@ -137,8 +137,47 @@ function CorrectionForm({ inspection, observationId, actor, owner, recipient, sh
       if (next.storage === 'cloud' && inspectionClosed(next) && next.finalExcelStored === false) { next = await storeFinalExcel(next); onChange(next); }
     } catch (e) { if (advance) setAdvancePhase('error'); setError(e instanceof Error ? e.message : 'No se pudo guardar.'); } finally { actionPending.current = false; setBusy(false); }
   }
+  const photos = closed ? saved?.photos ?? [] : value.photos;
+  const photoViewer = editingPhoto && createPortal(
+    <PhotoViewer
+      photo={editingPhoto}
+      photos={photos}
+      onPhotoChange={setEditingPhoto}
+      onClose={() => setEditingPhoto(null)}
+      onSave={!locked && !busy ? async photo => {
+        update('photos', value.photos.map(item => item.id === photo.id ? photo : item));
+        setEditingPhoto(photo);
+      } : undefined}
+    />,
+    document.body,
+  );
+  const conversation = inspection.delivery && <FollowUpConversation inspection={inspection} observationId={observationId} actor={actor} readOnly={!owner && !recipient} onChange={onChange}/>;
+  const evidence = photos.map(photo => <div key={photo.id}>
+    <button type="button" aria-label={`Ver levantamiento ${photo.name}`} onClick={() => setEditingPhoto(photo)}><img src={photo.data} alt={photo.name} loading="lazy"/></button>
+    {!locked && <button type="button" className="photo-remove" aria-label={`Quitar evidencia ${photo.name}`} disabled={busy} onClick={() => update('photos', value.photos.filter(item => item.id !== photo.id))}><X size={13}/></button>}
+  </div>);
+
+  if (closed) return <div className="correction-form">
+    {photoViewer}
+    <div className="followup-original-layout" role="group" aria-label="Resumen del levantamiento">
+      <div className="followup-original">
+        <p><strong>Acción realizada</strong>{saved?.action || 'Sin acción registrada'}</p>
+        {showCorrectionAuthor && <p><strong>Responsable del Levantamiento</strong>{correctionAuthorName(inspection, saved, directory || readAccounts()) || 'Sin responsable registrado'}</p>}
+        {saved?.decision === 'approved' && <section aria-label="Estado del levantamiento"><p><strong>Estado del levantamiento</strong>Levantamiento aprobado.</p></section>}
+      </div>
+      <div className="followup-original-side">
+        <p className="followup-planned-date"><strong>Fecha de Cierre</strong>{formatDate(saved?.date || '')}</p>
+        {photos.length > 0 && <section aria-label="Evidencias del levantamiento">
+          <p className="followup-planned-date followup-closed-evidence-label"><strong>Registro fotográfico del levantamiento</strong></p>
+          <div className="followup-evidence">{evidence}</div>
+        </section>}
+      </div>
+    </div>
+    {conversation}
+  </div>;
+
   return <div className="correction-form">
-    {editingPhoto&&createPortal(<PhotoViewer photo={editingPhoto} photos={value.photos} onPhotoChange={setEditingPhoto} onClose={()=>setEditingPhoto(null)} onSave={!locked&&!busy?async photo=>{update('photos',value.photos.map(item=>item.id===photo.id?photo:item));setEditingPhoto(photo);}:undefined}/>,document.body)}
+    {photoViewer}
     {saved && saved.decision !== 'draft' && <section className="correction-state-summary" aria-label="Estado del levantamiento">
       <span className="correction-section-label">Estado del levantamiento</span>
       <p className={`correction-state-badge correction-state-${saved.decision}`}>
@@ -152,14 +191,14 @@ function CorrectionForm({ inspection, observationId, actor, owner, recipient, sh
     <div className="correction-date-panel"><div className="correction-metadata"><Field label="Fecha de Cierre" required>{props => <DatePicker {...props} value={value.date} readOnly={locked || busy} onChange={date => update('date', date)}/>}</Field></div></div>
     <section className="correction-attachments" aria-label="Evidencias del levantamiento">
     <div className="evidence-label"><span>Registro fotográfico del levantamiento</span><span>{value.photos.length} / 8</span></div>
-    <div className="followup-evidence">{value.photos.map(p => <div key={p.id}><button aria-label={`Ver levantamiento ${p.name}`} onClick={() => setEditingPhoto(p)}><img src={p.data} alt={p.name} loading="lazy"/></button>{!locked && <button className="photo-remove" aria-label={`Quitar evidencia ${p.name}`} disabled={busy} onClick={() => update('photos', value.photos.filter(x => x.id !== p.id))}><X size={13}/></button>}</div>)}
+    <div className="followup-evidence">{evidence}
     {!locked && <label className="button button-outline evidence-upload" aria-disabled={busy}><ImagePlus size={19} aria-hidden="true"/><span>Añadir evidencias</span><input aria-label="Añadir evidencias del levantamiento" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={async e => { const files = Array.from(e.target.files || []); e.target.value = ''; if (files.length + value.photos.length > 8) { setError('Máximo 8 evidencias por hallazgo.'); return; } setBusy(true); setError(''); try { const photos = await Promise.all(files.map(preparePhoto)); setValue(c => ({ ...c, photos: [...c.photos, ...photos] })); } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo cargar la imagen.'); } finally { setBusy(false); } }}/></label>}</div>
     </section></div>
     {valueDirty && <p role="status" className="inline-note">Cambios sin guardar. {locked ? 'Pulsa Guardar Avance.' : 'Guarda tu avance o envía el levantamiento.'}</p>}
     {!locked && <div className="followup-actions correction-submit-actions"><SaveButton label="Guardar Avance" phase={advancePhase === 'success' && valueDirty ? 'idle' : advancePhase} disabled={busy} onClick={() => void act(() => saveCorrection(inspection, observationId, actor.id, value, false), 'Avance guardado.', true)}/><button className="button button-primary" disabled={busy} onClick={() => void act(() => saveCorrection(inspection, observationId, actor.id, value, true), 'Avance guardado y levantamiento enviado a revisión.')}><Send size={16}/>Enviar levantamiento</button></div>}
 
     {owner && saved?.decision === 'review' && !closed && <div className="review-actions"><Field label="Comentario de revisión">{props => <textarea {...props} value={note} maxLength={5000} rows={2} readOnly={busy} onChange={e => setNote(e.target.value)} placeholder="Indica las correcciones necesarias, si corresponde."/>}</Field><div className="followup-actions"><button className="button button-outline" disabled={busy} onClick={() => void act(() => reviewCorrection(inspection, observationId, actor.id, false, note), 'Correcciones solicitadas. La observación volvió a Pendiente.')}>Solicitar Correcciones</button><button className="button button-primary" disabled={busy} onClick={() => void act(() => reviewCorrection(inspection, observationId, actor.id, true, note), 'Levantamiento aprobado.')}><Check size={16}/>Aprobar levantamiento</button></div></div>}
-    {inspection.delivery && <FollowUpConversation inspection={inspection} observationId={observationId} actor={actor} readOnly={!owner && !recipient} onChange={onChange}/>}
+    {conversation}
     {busy && <p className="inline-note"><LoaderCircle className="spin" size={16}/>Guardando…</p>}{error && <p className="error-message" role="alert">{error}</p>}{message && <p role="status" className="save-confirmation"><Check size={16} aria-hidden="true"/>{message}</p>}
     {!saved && !recipient && <p className="inline-note"><Camera size={16}/>El responsable del levantamiento aún no ha registrado una acción correctiva.</p>}
   </div>;

@@ -27,3 +27,5 @@
 @container(max-width:540px){.followup-card .correction-date-panel,.followup-card .correction-attachments{padding:12px}.followup-card .correction-submit-actions>.button{flex:1;font-size:12px;padding:10px 8px}.followup-card .correction-form .correction-submit-actions{gap:10px}.followup-card .correction-action textarea{height:96px;min-height:96px}}
 @media(hover:hover) and (pointer:fine){.correction-attachments .followup-evidence .photo-remove{min-width:28px;min-height:28px;width:28px;height:28px;border-radius:50%}.correction-attachments .evidence-upload:hover{background:#edf4e4;border-color:#6f9161}}
 @media(forced-colors:active){.correction-date-panel,.correction-attachments,.correction-attachments .evidence-upload{border-color:CanvasText}.correction-attachments .evidence-upload{border-style:dashed}}
+
+.followup-closed-evidence-label{margin-top:10px}

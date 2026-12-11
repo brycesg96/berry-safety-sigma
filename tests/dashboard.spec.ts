@@ -91,7 +91,16 @@ test('consulta y descargas de un informe ajeno cerrado no modifican el informe n
  const state=await setup(page,context);await page.emulateMedia({reducedMotion:'reduce'});await panel(page);await page.screenshot({path:test.info().outputPath('panel-escritorio.png'),fullPage:true});await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:test.info().outputPath('panel-telefono.png'),fullPage:true});
  const closed=page.locator('.dashboard-results tbody tr').filter({hasText:'IH-2026-003'});await closed.getByRole('button',{name:'Revisar',exact:true}).click();
- await expect(page.locator('.followup-heading')).toContainText('Cerrada');await expect(page.locator('.observation-heading .list-status')).toHaveText('Ejecutado');await expect(page.getByLabel('Estado',{exact:true})).toHaveCount(0);await expect(page.getByLabel('Acción realizada',{exact:false})).toHaveAttribute('readonly','');
+ await expect(page.locator('.followup-heading')).toContainText('Cerrada');await expect(page.locator('.observation-heading .list-status')).toHaveText('Ejecutado');await expect(page.getByLabel('Estado',{exact:true})).toHaveCount(0);const summary=page.getByRole('group',{name:'Resumen del levantamiento'});
+ await expect(summary).toContainText('Se corrigió.');
+ await expect(summary.getByText(/08 nov\.? 2026/)).toBeVisible();
+ await expect(summary.locator('input, textarea, [role=combobox]')).toHaveCount(0);
+ const observationPanel=page.getByRole('tabpanel');
+ for(const [original,closed] of [['Descripción','Acción realizada'],['Fecha de Cierre prevista','Fecha de Cierre']] as const){
+  const originalLabel=observationPanel.getByText(original,{exact:true}), closedLabel=summary.getByText(closed,{exact:true});
+  await expect(closedLabel).toHaveCSS('font-size',await originalLabel.evaluate(label=>getComputedStyle(label).fontSize));
+  expect((await closedLabel.boundingBox())?.x).toBe((await originalLabel.boundingBox())?.x);
+ }
  await expect(page.getByRole('button',{name:/Guardar Avance|Enviar levantamiento|Aprobar levantamiento|Reintentar guardar Excel final/})).toHaveCount(0);
  const excel=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar Excel',exact:true}).click();expect((await excel).suggestedFilename()).toContain('ALMACÉN');
  const pdf=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar PDF',exact:true}).click();expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
