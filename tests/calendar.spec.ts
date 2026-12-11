@@ -37,7 +37,7 @@ test('las inspecciones de equipos bloquean las fechas futuras en el calendario y
   await page.clock.setFixedTime(new Date('2026-11-29T15:00:00Z')); await mockEmergency(context, false, true); await openPublicReview(page);
   await selectValue(page.getByRole('combobox', { name: 'Prefijo o placa del equipo', exact: true }), 'EXT');
   await page.getByRole('textbox', { name: 'Número del equipo', exact: true }).fill('001');
-  await page.getByRole('tab', { name: 'Nueva inspección', exact: true }).click();
+  await page.getByRole('button', { name: 'Nueva inspección', exact: true }).click();
   const field = page.getByRole('textbox', { name: 'Fecha de inspección', exact: true }); await field.click();
   const calendar = page.getByRole('dialog', { name: 'Selecciona una fecha', exact: true });
   await expect(calendar.locator('[data-date="2026-11-30"]')).toBeDisabled(); await expect(calendar.getByRole('button', { name: 'Mes siguiente', exact: true })).toBeDisabled();
