@@ -5,7 +5,7 @@ import { completeEmergencyCode, defaultEmergencyPrefix, splitEmergencyCode } fro
 import type { EmergencyCodePrefix } from './emergency-codes';
 import { useEmergencySelection } from './useEmergencySelection';
 import { NOMENCLATURES_CHANGED } from './emergency-nomenclatures';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ClipboardList, Eye, FireExtinguisher, LoaderCircle, Pencil, PenLine, Plus, Search, ShieldCheck, ShowerHead } from 'lucide-react';
 import { Brand, Field, Modal } from './components';
 import { HortifrutLogo } from './HortifrutLogo';
@@ -15,11 +15,11 @@ import { yoSeguroCatalog } from './yo-seguro';
 import type { YoManagement } from './yo-seguro';
 import { organizationLabel } from './organization-label';
 import { EMERGENCY_STATES, emergencyCodePrefixes, emergencyStatus, emergencyYearLabel, lookupEmergency } from './emergency-equipment';
-import type { EmergencyEquipment, EmergencyKind, EmergencyLookup } from './emergency-equipment';
-import { EmergencyReviewForm } from './EmergencyReviewForm';
+import type { EmergencyEquipment, EmergencyKind, EmergencyLookup, EmergencyReceipt } from './emergency-equipment';
+import { EmergencyReviewForm, EmergencyReviewReceipt } from './EmergencyReviewForm';
 import { EmergencyCatalog } from './EmergencyCatalog';
 import { EmergencyHistory } from './EmergencyHistory';
-import { EmergencyLegacyPanel } from './EmergencyLegacyPanel';
+import { EmergencyMonthlyHistory } from './EmergencyMonthlyHistory';
 import './emergency-equipment.css';
 
 const kinds=[{id:'extinguisher',label:'Extintores',icon:FireExtinguisher},{id:'eyewash',label:'Lavaojos',icon:Eye},{id:'shower',label:'Duchas lavaojos',icon:ShowerHead}] as const;
@@ -30,10 +30,28 @@ export default function EmergencyInspections({actor,admin=false,onBack,onBusyCha
  const[prefixes,setPrefixes]=useState<EmergencyCodePrefix[]|null>(null),[prefixLoading,setPrefixLoading]=useState(true),[prefixError,setPrefixError]=useState(''),[prefixRetry,setPrefixRetry]=useState(0);
  const[result,setResult]=useState<EmergencyLookup|null|undefined>(),[loading,setLoading]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0),[hasEdits,setHasEdits]=useState(false),[busy,setBusy]=useState(false),[historyOpen,setHistoryOpen]=useState(!!actor);
  const[editor,setEditor]=useState<{equipment:EmergencyEquipment|null}|null>(null),[navigation,setNavigation]=useState<'back'|'change'|EmergencyKind|null>(null);
- const [panel,setPanel]=useState<'card'|'new'>('card');const panelId=useId();
+ const [panel,setPanel]=useState<'card'|'new'>('card'),[turning,setTurning]=useState(false);
+ const [receipt,setReceipt]=useState<EmergencyReceipt|null>(null),[reviewVersion,setReviewVersion]=useState(0);
+ const cardRef=useRef<HTMLDivElement>(null),reviewRef=useRef<HTMLDivElement>(null);
+ const pendingFocus=useRef(false);
+ const resetCard=()=>{setPanel('card');setTurning(false);if(receipt)setReviewVersion(value=>value+1);setReceipt(null);pendingFocus.current=false;};
  const sequence=useRef(0),codeInput=useRef<HTMLInputElement>(null);
- const rememberSelection=useEmergencySelection({actor:actor?.id,kind,prefixes,managed,blocked:busy||hasEdits||!!editor,onRestore:(value,plate)=>{sequence.current++;setCode(value);setIsPlate(plate);setResult(undefined);setError('');}});
- const switchPanel=(next:'card'|'new',focus=false)=>{if(busy)return;setPanel(next);if(focus)document.getElementById(`${panelId}-${next}-tab`)?.focus();};
+ const rememberSelection=useEmergencySelection({actor:actor?.id,kind,prefixes,managed,blocked:busy||hasEdits||!!editor,onRestore:(value,plate)=>{sequence.current++;setCode(value);setIsPlate(plate);setResult(undefined);resetCard();setError('');}});
+ const switchPanel=(next:'card'|'new')=>{
+  if(next==='new'&&receipt){setReceipt(null);setReviewVersion(value=>value+1);}
+  pendingFocus.current=true;setTurning(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);setPanel(next);
+ };
+ useLayoutEffect(()=>{
+  if(!pendingFocus.current)return;
+  pendingFocus.current=false;
+  const target=panel==='new'?reviewRef.current?.querySelector<HTMLElement>('h2'):cardRef.current?.querySelector<HTMLElement>(receipt?'.er-receipt h2':'[data-new-review]');
+  target?.focus({preventScroll:true});
+  const pane=panel==='new'?reviewRef.current:cardRef.current;
+  if(pane){
+   const {top}=pane.getBoundingClientRect();
+   if(top<0||top>window.innerHeight-120)pane.scrollIntoView({block:'start'});
+  }
+ },[panel,receipt]);
  const isAdmin=!!actor&&admin;
  useEffect(()=>{let active=true;setReady(null);setError('');void emergencyStatus().then(value=>{if(active){setReady(value.ready);setInventoryEnabled(value.inventory);}}).catch(problem=>{if(active){setReady(false);setError(problem instanceof Error?problem.message:'No pudimos abrir ¡Yo Reviso!.');}});return()=>{active=false;};},[retry]);
  useEffect(()=>{
@@ -55,7 +73,7 @@ export default function EmergencyInspections({actor,admin=false,onBack,onBusyCha
  useEffect(()=>{if(actor)return;const previous=document.title;document.title='¡Yo Reviso! · Berry Safety';return()=>{document.title=previous;};},[actor]);
  useEffect(()=>{if(!ready||!canSearch||kind!=='extinguisher'){setLoading(false);return;}const controller=new AbortController(),request=++sequence.current;setLoading(true);setError('');const timer=setTimeout(()=>{void lookupEmergency(code,kind,!!actor,controller.signal,enhanced).then(found=>{if(!controller.signal.aborted&&sequence.current===request)setResult(found);}).catch(problem=>{if(!controller.signal.aborted&&sequence.current===request){setError(problem instanceof Error?problem.message:'No pudimos buscar el equipo.');setResult(undefined);}}).finally(()=>{if(!controller.signal.aborted&&sequence.current===request)setLoading(false);});},450);return()=>{clearTimeout(timer);controller.abort();};},[ready,code,canSearch,kind,refresh,actor?.id,enhanced]);
  useEffect(()=>{onBusyChange(busy);return()=>onBusyChange(false);},[busy,onBusyChange]);
- const applyNavigation=(target:NonNullable<typeof navigation>)=>{if(target==='back'){onBack();return;}sequence.current++;setPanel('card');const keptPrefix=target==='change'&&!isPlate&&prefixes?splitEmergencyCode(code)?.prefix:'';setIsPlate(target==='change'&&isPlate);setCode(target==='change'&&isPlate?code:keptPrefix?`${keptPrefix}-`:'');setResult(undefined);setRefresh(value=>value+1);setHasEdits(false);if(target!=='change')setKind(target);setError('');if(target==='change')setTimeout(()=>codeInput.current?.focus({preventScroll:true}),0);};
+ const applyNavigation=(target:NonNullable<typeof navigation>)=>{if(target==='back'){onBack();return;}sequence.current++;resetCard();const keptPrefix=target==='change'&&!isPlate&&prefixes?splitEmergencyCode(code)?.prefix:'';setIsPlate(target==='change'&&isPlate);setCode(target==='change'&&isPlate?code:keptPrefix?`${keptPrefix}-`:'');setResult(undefined);setRefresh(value=>value+1);setHasEdits(false);if(target!=='change')setKind(target);setError('');if(target==='change')setTimeout(()=>codeInput.current?.focus({preventScroll:true}),0);};
  const navigate=(target:NonNullable<typeof navigation>)=>{if(busy)return;if(hasEdits)setNavigation(target);else applyNavigation(target);};
  const current=kinds.find(item=>item.id===kind)!;
  const Content=actor?'section':'main';
@@ -68,35 +86,50 @@ export default function EmergencyInspections({actor,admin=false,onBack,onBusyCha
    {ready===null?<p className="er-loading" role="status"><LoaderCircle size={20} className="spin"/>Preparando ¡Yo Reviso!…</p>:!ready?<div className="er-card er-unavailable"><FireExtinguisher size={34}/><h2>Estamos habilitando ¡Yo Reviso!</h2><p>La inspección de equipos estará disponible al terminar la preparación.</p><button className="button button-outline" onClick={()=>setRetry(value=>value+1)}>Comprobar disponibilidad</button></div>:<>
     <div className="er-kind-grid" role="group" aria-label="Equipo a inspeccionar">{kinds.map(item=>{const Icon=item.icon;return <button type="button" key={item.id} className="er-kind" data-kind={item.id} aria-label={item.label} aria-pressed={kind===item.id} disabled={busy} onClick={()=>{if(item.id!==kind)navigate(item.id);}}><span><Icon size={29} aria-hidden="true"/></span><div><strong>{item.label}</strong><small>{item.id==='extinguisher'?'Disponible':'Formato pendiente'}</small></div><ArrowRight size={17} aria-hidden="true"/></button>;})}</div>
     {kind!=='extinguisher'?<div className="er-card er-pending"><current.icon size={38} aria-hidden="true"/><h2>{current.label}</h2><p>Este formato todavía no está habilitado. Por ahora puedes revisar extintores.</p><span className="er-pending-label">Formato pendiente</span></div>:<>
-     <section className="er-lookup er-card" aria-label="Buscar equipo por código"><div className="er-lookup-copy"><h2>Un código. Toda su ficha.</h2><p>{enhanced?'Selecciona un prefijo y escribe el número, o busca la placa del vehículo.':prefixes?'Elige el prefijo y escribe el número para cargar la ficha y la última revisión.':'Escribe el código exacto del extintor para cargar sus datos y la última revisión.'}</p></div><div className="er-code-field" data-code-mode={prefixLoading?'loading':prefixes?'prefix':'legacy'}>{prefixes?<EmergencyCodePicker kind={kind} vehicleSearch={enhanced} isPlate={isPlate} value={code} prefixes={prefixes} disabled={busy||hasEdits||prefixLoading} inputRef={codeInput} onChange={(value,plate)=>{rememberSelection(value,plate);sequence.current++;setIsPlate(!!plate);setPanel('card');setCode(value);setResult(undefined);setError('');}}/>:<Field label="Código del equipo">{props=><div className="er-code-input"><Search size={19} aria-hidden="true"/><input {...props} ref={codeInput} type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={80} disabled={prefixLoading} readOnly={busy||hasEdits} value={code} onChange={event=>{sequence.current++;setPanel('card');rememberSelection(event.target.value);setCode(event.target.value);setResult(undefined);setError('');}} placeholder={prefixLoading?'Cargando prefijos…':'Ej. HPF-100'}/></div>}</Field>}{prefixLoading&&<small className="field-hint" role="status">Consultando los prefijos del inventario…</small>}{(isPlate||completeEmergencyCode(code))&&<button type="button" className="text-button" disabled={busy} onClick={()=>navigate('change')}>Cambiar equipo</button>}</div>{isAdmin&&<button className="button button-outline" disabled={busy||hasEdits||!catalog.length} onClick={()=>setEditor({equipment:null})}><Plus size={17}/>Registrar equipo</button>}</section>
+     <section className="er-lookup er-card" aria-label="Buscar equipo por código"><div className="er-code-field" data-code-mode={prefixLoading?'loading':prefixes?'prefix':'legacy'}>{prefixes?<EmergencyCodePicker kind={kind} vehicleSearch={enhanced} isPlate={isPlate} value={code} prefixes={prefixes} disabled={busy||hasEdits||prefixLoading} inputRef={codeInput} onChange={(value,plate)=>{rememberSelection(value,plate);sequence.current++;setIsPlate(!!plate);resetCard();setCode(value);setResult(undefined);setError('');}}/>:<Field label="Código del equipo">{props=><div className="er-code-input"><Search size={19} aria-hidden="true"/><input {...props} ref={codeInput} type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={80} disabled={prefixLoading} readOnly={busy||hasEdits} value={code} onChange={event=>{sequence.current++;resetCard();rememberSelection(event.target.value);setCode(event.target.value);setResult(undefined);setError('');}} placeholder={prefixLoading?'Cargando prefijos…':'Ej. HPF-100'}/></div>}</Field>}{prefixLoading&&<small className="field-hint" role="status">Consultando los prefijos del inventario…</small>}{(isPlate||completeEmergencyCode(code))&&<button type="button" className="text-button" disabled={busy} onClick={()=>navigate('change')}>Cambiar equipo</button>}</div>{isAdmin&&<button className="button button-outline" disabled={busy||hasEdits||!catalog.length} onClick={()=>setEditor({equipment:null})}><Plus size={17}/>Registrar equipo</button>}</section>
      {prefixError&&<div className="notice"><p>{prefixError}</p><button type="button" className="text-button" onClick={()=>setPrefixRetry(value=>value+1)}>Reintentar prefijos</button></div>}
      {catalogError&&<div className="notice"><p>{catalogError}</p><button className="text-button" onClick={()=>setCatalogRetry(value=>value+1)}>Reintentar áreas</button></div>}
      {loading&&<p className="er-loading" role="status"><LoaderCircle size={17} className="spin"/>Buscando equipo…</p>}
      {error&&<div className="er-card"><p className="error-message" role="alert">{error}</p><button className="button button-outline" onClick={()=>setRefresh(value=>value+1)}>Reintentar búsqueda</button></div>}
      {!loading&&result===null&&<div className="er-card er-not-found"><h2>No encontramos ese código</h2><p>{prefixes?'Comprueba el prefijo, el número y sus ceros iniciales. Si aún no tiene ficha, la persona encargada debe registrarlo.':'Revisa la codificación del equipo. Si aún no tiene ficha, la persona encargada debe registrarlo.'}</p>{isAdmin&&<button className="button button-outline" disabled={!catalog.length} onClick={()=>setEditor({equipment:null})}>Registrar este extintor</button>}</div>}
      {result&&<>
-      <div className="er-review-tabs" role="tablist" aria-label="Cartilla y nueva inspección" onKeyDown={event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();switchPanel(event.key==='Home'?'card':event.key==='End'?'new':panel==='card'?'new':'card',true);}}}>
-       {([{id:'card',label:'Cartilla de inspección',icon:ClipboardList},{id:'new',label:'Nueva inspección',icon:PenLine}] as const).map(item=><button type="button" role="tab" key={item.id} id={`${panelId}-${item.id}-tab`} aria-controls={`${panelId}-${item.id}-panel`} aria-selected={panel===item.id} tabIndex={panel===item.id?0:-1} disabled={busy} onClick={()=>switchPanel(item.id)}><item.icon size={17} aria-hidden="true"/>{item.label}</button>)}
-      </div>
-      <div role="tabpanel" id={`${panelId}-card-panel`} aria-labelledby={`${panelId}-card-tab`} hidden={panel!=='card'}>
-      <div className="er-context-grid"><EquipmentFacts equipment={result.equipment} onEdit={isAdmin?()=>setEditor({equipment:result.equipment}):undefined} editDisabled={hasEdits||busy}/><aside className="er-last-review er-card"><span className="er-eyebrow">ÚLTIMA INSPECCIÓN</span>{result.latest?<><strong className="er-last-date">{formatDate(result.latest.inspection_date)}</strong><span className={`er-state er-state-${result.latest.state||'unknown'}`}>{result.latest.state?EMERGENCY_STATES[result.latest.state]:result.latest.state_label||'Sin estado consignado'}</span><p>{result.latest.source==='legacy'?'Fecha oficial de la base anterior.':'Estado registrado en esa revisión.'}</p></>:<><strong className="er-last-date">Sin revisión disponible</strong><p>La primera inspección registrada aparecerá aquí.</p></>}<EmergencyLatestPhotos active={panel==='card'} photos={result.latest?.photos} onRefresh={()=>setRefresh(value=>value+1)}/>{actor&&result.canReview&&<button className="button button-outline" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(value=>!value)}><ClipboardList size={17}/>{historyOpen?'Ocultar historial':'Ver historial y detalle'}</button>}</aside></div>
-      {actor&&result.canReview&&historyOpen&&<>{result.equipment.legacy_available&&<EmergencyLegacyPanel equipmentId={result.equipment.id}/>}<EmergencyHistory equipmentId={result.equipment.id} revision={refresh}/></>}
-      </div>
-      <div role="tabpanel" id={`${panelId}-new-panel`} aria-labelledby={`${panelId}-new-tab`} hidden={panel!=='new'}>
-      {!result.equipment.enabled?<p className="notice" role="status">Este equipo fue retirado del catálogo. Su historial se conserva.</p>:<EmergencyReviewForm key={result.equipment.id} equipment={result.equipment} actor={actor} catalog={catalog} inventoryEnabled={inventoryEnabled} publicPhotosEnabled={enhanced} onDirtyChange={setHasEdits} onBusyChange={setBusy} refreshing={loading} onRegistered={()=>setRefresh(value=>value+1)} onRefresh={()=>setRefresh(value=>value+1)}/>}
+      {(panel==='new'||isAdmin)&&<div className="er-review-actions">
+       {panel==='new'&&<button type="button" className="button button-outline" disabled={busy} onClick={()=>switchPanel('card')}><ArrowLeft size={17}/>Cartilla de inspección</button>}
+       {isAdmin&&<button type="button" className="button button-outline" disabled={busy||hasEdits} onClick={()=>setEditor({equipment:result.equipment})}><Pencil size={16}/>Editar fecha</button>}
+      </div>}
+      <div className="er-review-turn" data-turning={turning} data-panel={panel} onAnimationEnd={event=>{if(event.animationName==='er-review-enter')setTurning(false);}}>
+       <div className="er-review-face" data-face="card" data-active={panel==='card'} ref={cardRef} inert={panel!=='card'}>
+        {receipt&&<EmergencyReviewReceipt receipt={receipt}/>}
+        <div className="er-context-grid">
+         <EquipmentFacts equipment={result.equipment} onReview={result.equipment.enabled?()=>switchPanel('new'):undefined} busy={busy}/>
+         <aside className="er-last-review er-card">
+          <span className="er-eyebrow">ÚLTIMA INSPECCIÓN</span>
+          {result.latest?<><strong className="er-last-date">{formatDate(result.latest.inspection_date)}</strong><span className={`er-state er-state-${result.latest.state||'unknown'}`}>{result.latest.state?EMERGENCY_STATES[result.latest.state]:result.latest.state_label||'Sin estado consignado'}</span></>:<><strong className="er-last-date">Sin revisión disponible</strong><p>La primera inspección registrada aparecerá aquí.</p></>}
+          <EmergencyLatestPhotos active={panel==='card'} photos={result.latest?.photos} onRefresh={()=>setRefresh(value=>value+1)}/>
+          {actor&&result.canReview&&<button className="button button-outline" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(value=>!value)}><ClipboardList size={17}/>{historyOpen?'Ocultar historial':'Ver historial y detalle'}</button>}
+         </aside>
+        </div>
+        {actor&&result.canReview&&historyOpen&&<>
+         <EmergencyMonthlyHistory key={result.equipment.id} equipmentId={result.equipment.id} hasArchive={!!result.equipment.legacy_available} revision={refresh}/>
+         <EmergencyHistory key={result.equipment.id} equipmentId={result.equipment.id} revision={refresh}/>
+        </>}
+       </div>
+       <div className="er-review-face" data-face="new" data-active={panel==='new'} ref={reviewRef} inert={panel!=='new'}>
+        {result.equipment.enabled&&<EmergencyReviewForm key={`${result.equipment.id}-${reviewVersion}`} equipment={result.equipment} actor={actor} catalog={catalog} inventoryEnabled={inventoryEnabled} publicPhotosEnabled={enhanced} onDirtyChange={setHasEdits} onBusyChange={setBusy} refreshing={loading} onRegistered={saved=>{setReceipt(saved);switchPanel('card');setRefresh(value=>value+1);}} onRefresh={()=>setRefresh(value=>value+1)}/>}
+       </div>
       </div>
      </>}
     </>}
    </>}
    {!actor&&<p className="er-footer">¡Yo Reviso! · Una revisión que ayuda a cuidar a todos.</p>}
   </Content>
-  {editor&&<EmergencyCatalog equipment={editor.equipment} code={isPlate||completeEmergencyCode(code)?code:''} catalog={catalog} inventoryEnabled={inventoryEnabled} onClose={()=>setEditor(null)} onSaved={equipment=>{rememberSelection(equipment.code,enhanced&&emergencyIdentifierKind(equipment)==='plate');setEditor(null);setPanel('card');setIsPlate(enhanced&&emergencyIdentifierKind(equipment)==='plate');setCode(equipment.code);setPrefixRetry(value=>value+1);setRefresh(value=>value+1);}}/>}
+  {editor&&<EmergencyCatalog equipment={editor.equipment} code={isPlate||completeEmergencyCode(code)?code:''} catalog={catalog} inventoryEnabled={inventoryEnabled} onClose={()=>setEditor(null)} onSaved={equipment=>{rememberSelection(equipment.code,enhanced&&emergencyIdentifierKind(equipment)==='plate');setEditor(null);resetCard();setIsPlate(enhanced&&emergencyIdentifierKind(equipment)==='plate');setCode(equipment.code);setPrefixRetry(value=>value+1);setRefresh(value=>value+1);}}/>}
   {navigation&&<Modal title="Tienes una inspección en curso" onClose={()=>setNavigation(null)}><p className="modal-description">Si continúas, descartarás los datos y archivos de esta revisión que todavía no tiene confirmación.</p><div className="modal-actions"><button className="button button-outline" onClick={()=>setNavigation(null)}>Seguir revisando</button><button className="button button-primary er-primary" onClick={()=>{const target=navigation;setNavigation(null);applyNavigation(target);}}>Descartar y continuar</button></div></Modal>}
  </div>;
 }
-function EquipmentFacts({equipment,onEdit,editDisabled}:{equipment:EmergencyEquipment;onEdit?:()=>void;editDisabled:boolean}){
+function EquipmentFacts({equipment,onReview,busy}:{equipment:EmergencyEquipment;onReview?:()=>void;busy:boolean}){
  const month=equipment.expiry_month?new Intl.DateTimeFormat('es-PE',{month:'long',year:'numeric',timeZone:'America/Lima'}).format(new Date(`${equipment.expiry_month}-15T12:00:00Z`)):'';
- return <section className="er-equipment-facts er-card" aria-label="Ficha del equipo"><div className="er-facts-title"><span className="er-equipment-code"><FireExtinguisher size={21} aria-hidden="true"/>{equipment.code}</span>{onEdit&&<button className="text-button" disabled={editDisabled} onClick={onEdit}><Pencil size={16}/>Editar ficha</button>}</div><p className="er-location">{equipment.location||'Ubicación pendiente de completar'}</p>{(equipment.classification||equipment.placement_kind)&&<p className="er-muted">{[equipment.classification,equipment.placement_kind].filter(Boolean).join(' · ')}</p>}
+ return <section className="er-equipment-facts er-card" aria-label="Ficha del equipo"><div className="er-facts-title"><span className="er-equipment-code"><FireExtinguisher size={21} aria-hidden="true"/>{equipment.code}</span>{onReview&&<button type="button" className="button button-primary er-primary" data-new-review disabled={busy} onClick={onReview}><PenLine size={16}/>Nueva inspección</button>}</div><p className="er-location">{equipment.location||'Ubicación pendiente de completar'}</p>{(equipment.classification||equipment.placement_kind)&&<p className="er-muted">{[equipment.classification,equipment.placement_kind].filter(Boolean).join(' · ')}</p>}
  {(equipment.legacy_available||equipment.owner_name)&&<dl className="er-equipment-organizations"><div><dt>Gerencia responsable</dt><dd>{organizationLabel(equipment.owner_management_name||equipment.owner_name||undefined)||'Pendiente de completar'}</dd></div><div><dt>Gerencia y área usuarias</dt><dd>{equipment.area_id?[organizationLabel(equipment.management_name),organizationLabel(equipment.area_name)].filter(Boolean).join(' · ')||'Área registrada':'Sin registrar'}</dd></div></dl>}
  {!equipment.legacy_available&&!equipment.owner_name&&equipment.area_name&&<p className="er-muted">{organizationLabel(equipment.area_name)} · {organizationLabel(equipment.management_name)}</p>}
  <dl>{[['N° de serie',equipment.serial_number],['Marca',equipment.brand],['Tipo / agente',equipment.agent],['Capacidad',equipment.capacity],['Año de fabricación',emergencyYearLabel(equipment.manufacture_year,equipment.legacy_years?.manufacture)],['Vencimiento',month],['Última prueba hidrostática',equipment.last_hydro_date?formatDate(equipment.last_hydro_date):emergencyYearLabel(equipment.last_hydro_year,equipment.legacy_years?.last_hydro)],['Próxima prueba hidrostática',equipment.next_hydro_date?formatDate(equipment.next_hydro_date):emergencyYearLabel(equipment.next_hydro_year,equipment.legacy_years?.next_hydro,true)]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'No registrado'}</dd></div>)}</dl></section>;

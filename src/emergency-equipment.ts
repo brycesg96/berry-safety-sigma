@@ -70,7 +70,39 @@ export async function lookupEmergency(code:string,kind:EmergencyKind,account:boo
 }
 export async function emergencyHistory(equipmentId:string,offset=0){const{data,error,count}=await supabaseClient().from('berry_emergency_inspections').select('id,equipment_id,worker_name,inspection_date,state,submission_source,created_at',{count:'exact'}).eq('equipment_id',equipmentId).order('inspection_date',{ascending:false}).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+9).abortSignal(AbortSignal.timeout(15000));if(error)throw failure(error);return{rows:(data||[]) as EmergencyHistoryItem[],count:count||0};}
 export async function emergencyInspection(id:string){const{data,error}=await supabaseClient().from('berry_emergency_inspections').select('*').eq('id',id).abortSignal(AbortSignal.timeout(15000)).maybeSingle();if(error)throw failure(error);if(!data)throw new Error('No pudimos abrir esta inspección. Comprueba el acceso de tu cuenta.');return data as EmergencyInspection;}
-export async function emergencyLegacy(equipmentId:string){const{data,error}=await supabaseClient().from('berry_emergency_legacy_records').select('id,equipment_id,source_row,official_date,previous_date,state_original,notes,inspector_code,months,original,imported_at').eq('equipment_id',equipmentId).order('imported_at',{ascending:false}).limit(20).abortSignal(AbortSignal.timeout(15000));if(error)throw failure(error);return(data||[]) as EmergencyLegacyRecord[];}
+function archiveInspectionDate(raw:string|null){
+ const value=(raw||'').trim().toLowerCase();
+ const iso=value.match(/^(\d{4})-(\d{2})-(\d{2})(?:t\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:z|[+-]\d{2}:\d{2})?)?$/);
+ const numeric=value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+ const spanish=value.match(/^(\d{1,2})(?: de)? ([a-z]+)(?: de)? (\d{4})$/);
+ const names=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','setiembre','octubre','noviembre','diciembre'];
+ const year=iso?.[1]||numeric?.[3]||spanish?.[3],day=iso?.[3]||numeric?.[1]||spanish?.[1];
+ const month=iso?.[2]||numeric?.[2]||(spanish?String(names.indexOf(spanish[2].replace('septiembre','setiembre'))+1):'');
+ if(!year||!day||!month)return null;
+ const date=`${year}-${month.padStart(2,'0')}-${day.padStart(2,'0')}`, parsed=new Date(`${date}T12:00:00Z`);
+ return !Number.isNaN(parsed.getTime())&&parsed.toISOString().slice(0,10)===date?date:null;
+}
+export async function emergencyInspectionDates(equipmentId:string,year:string,hasArchive:boolean){
+ const client=supabaseClient();
+ const signal=AbortSignal.timeout(15000);
+ const queries=[
+  client.from('berry_emergency_inspections').select('inspection_date').eq('equipment_id',equipmentId)
+   .gte('inspection_date',`${year}-01-01`).lte('inspection_date',`${year}-12-31`).order('inspection_date').abortSignal(signal),
+  hasArchive ? client.from('berry_emergency_legacy_records').select('official_date,previous_date,months').eq('equipment_id',equipmentId)
+   .order('imported_at',{ascending:false}).limit(20).abortSignal(signal) : Promise.resolve({data:[],error:null}),
+ ] as const;
+ const [current,archive]=await Promise.all(queries);
+ if(current.error)throw failure(current.error);
+ if(archive.error)throw failure(archive.error);
+ const dates=new Set((current.data||[]).map(row=>row.inspection_date as string));
+ for(const row of archive.data||[]){
+  for(const raw of [row.official_date,row.previous_date,...Object.values(row.months||{})] as (string|null)[]){
+   const date=archiveInspectionDate(raw);
+   if(date?.startsWith(`${year}-`))dates.add(date);
+  }
+ }
+ return [...dates].sort();
+}
 export async function saveEmergencyEquipment(id:string,expected:number,data:Record<string,unknown>){const{identifier_kind,...values}=data;const result=await supabaseClient().rpc('berry_save_emergency_equipment',{p_id:id,p_expected:expected,p_data:values,...(identifier_kind?{p_identifier_kind:identifier_kind}:{})}).abortSignal(AbortSignal.timeout(20000));if(result.error)throw failure(result.error);if(result.data?.id!==id)throw new Error('No pudimos verificar la ficha guardada. Busca el código antes de repetir el registro.');return result.data as EmergencyEquipment;}
 function imageFile(evidence:Evidence,role:'signature'|'photo'):ReviewFile{
  const match=evidence.data.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);if(!match)throw new Error('Usa una imagen PNG, JPG o WebP válida.');

@@ -7,7 +7,7 @@ import {selectValue} from './select-fixture';
 import {expectAccessible} from './accessibility-fixture';
 const png={name:'evidencia.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')};
 async function loadEquipment(page:Page,code='EXT-001'){const parts=splitEmergencyCode(code)!;await selectValue(page.getByRole('combobox',{name:/^Prefijo(?: o placa)? del equipo$/}),parts.prefix);await page.getByRole('textbox',{name:'Número del equipo',exact:true}).fill(parts.number);await expect(page.getByRole('region',{name:'Ficha del equipo',exact:true})).toContainText(code);}
-async function newReview(page:Page){await page.getByRole('tab',{name:'Nueva inspección',exact:true}).click();}
+async function newReview(page:Page){if(!await page.getByRole('heading',{name:'Nueva inspección',exact:true}).isVisible())await page.getByRole('button',{name:'Nueva inspección',exact:true}).click();}
 async function fillReview(page:Page,name='Ana Trabajadora',withPhotos=true){
  await newReview(page);
  const worker=page.getByRole('textbox',{name:'Nombres y apellidos',exact:true});if(await worker.getAttribute('readonly')===null)await worker.fill(name);
@@ -26,12 +26,22 @@ for(const width of [1440,768,390])test(`un trabajador sin cuenta inspecciona un 
  expect(state.requests.filter(request=>request.path.includes('berry_emergency_inspections'))).toHaveLength(0);expect(state.requests.every(request=>!request.authorization.includes('.fixture'))).toBe(true);expect(state.safety.requests.filter(path=>path.startsWith('/auth/'))).toEqual([]);await expectAccessible(page);
 });
 test('respuesta de recepción perdida y subida parcial reintentan el mismo envío sin duplicar revisiones',async({page,context})=>{
- const state=await mockEmergency(context);state.failReceipt=true;await openPublicReview(page);await loadEquipment(page);await fillReview(page);await page.getByRole('button',{name:'Registrar inspección',exact:true}).click();await expect(page.getByRole('alert')).toContainText('confirmar');expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(3);await expect(page.getByRole('textbox',{name:'Número del equipo',exact:true})).toHaveAttribute('readonly','');await page.getByRole('button',{name:'Reintentar inspección',exact:true}).click();await expect(page.getByRole('heading',{name:'Inspección registrada',exact:true})).toBeVisible();expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(3);expect(state.begins).toBe(2);
+ const state=await mockEmergency(context);state.failReceipt=true;await openPublicReview(page);await loadEquipment(page);
+ const cartilla=page.locator('.er-review-turn');
+ await cartilla.evaluate(node=>{
+  node.addEventListener('animationstart',event=>{
+   if(event.animationName==='er-review-enter'&&event.target instanceof HTMLElement)node.dataset.lastTurn=event.target.dataset.face;
+  });
+ });
+ await fillReview(page);
+ await expect(cartilla).toHaveAttribute('data-last-turn','new');await page.getByRole('button',{name:'Registrar inspección',exact:true}).click();await expect(page.getByRole('alert')).toContainText('confirmar');expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(3);await expect(page.getByRole('textbox',{name:'Número del equipo',exact:true})).toHaveAttribute('readonly','');await page.getByRole('button',{name:'Reintentar inspección',exact:true}).click();await expect(page.getByRole('heading',{name:'Inspección registrada',exact:true})).toBeVisible();expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(3);expect(state.begins).toBe(2);
+ await expect(cartilla).toHaveAttribute('data-last-turn','card');
+ await expect(page.getByRole('region',{name:'Ficha del equipo',exact:true})).toBeVisible();
 });
 test('una subida interrumpida conserva firma y fotos y un cambio de ficha exige preparar un envío nuevo',async({page,context})=>{
  const state=await mockEmergency(context);state.failUploadAt=2;await openPublicReview(page);await loadEquipment(page);await fillReview(page);await page.getByRole('button',{name:'Registrar inspección',exact:true}).click();await expect(page.getByRole('alert')).toBeVisible();expect(state.inspections).toHaveLength(0);expect(state.files.size).toBe(1);
  state.equipment[0].revision=2;state.equipment[0].serial_number='SERIE-NUEVA';await page.getByRole('button',{name:'Reintentar inspección',exact:true}).click();await expect(page.getByRole('alert')).toContainText('ficha');expect(state.inspections).toHaveLength(0);
- await page.getByRole('button',{name:'Actualizar ficha y preparar nuevo envío',exact:true}).click();await page.getByRole('tab',{name:'Cartilla de inspección',exact:true}).click();await expect(page.getByRole('region',{name:'Ficha del equipo'})).toContainText('SERIE-NUEVA');await newReview(page);await expect(page.getByRole('textbox',{name:'Observaciones',exact:true})).toHaveValue('Manómetro con lectura fuera del rango indicado.');await expect(page.getByAltText('Firma que acompañará esta inspección')).toBeVisible();await expect(page.getByRole('button',{name:'Registrar inspección',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Registrar inspección',exact:true}).click();await expect(page.getByRole('heading',{name:'Inspección registrada',exact:true})).toBeVisible();expect(state.inspections).toHaveLength(1);expect(state.inspections[0].equipment_snapshot.serial_number).toBe('SERIE-NUEVA');
+ await page.getByRole('button',{name:'Actualizar ficha y preparar nuevo envío',exact:true}).click();await page.getByRole('button',{name:'Cartilla de inspección',exact:true}).click();await expect(page.getByRole('region',{name:'Ficha del equipo'})).toContainText('SERIE-NUEVA');await newReview(page);await expect(page.getByRole('textbox',{name:'Observaciones',exact:true})).toHaveValue('Manómetro con lectura fuera del rango indicado.');await expect(page.getByAltText('Firma que acompañará esta inspección')).toBeVisible();await expect(page.getByRole('button',{name:'Registrar inspección',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Registrar inspección',exact:true}).click();await expect(page.getByRole('heading',{name:'Inspección registrada',exact:true})).toBeVisible();expect(state.inspections).toHaveLength(1);expect(state.inspections[0].equipment_snapshot.serial_number).toBe('SERIE-NUEVA');
 });
 test('no confunde respuestas de códigos distintos y protege los datos al cambiar de equipo',async({page,context})=>{
  const state=await mockEmergency(context);state.equipment.push(equipment({id:'ed000000-0000-4000-8000-000000000002',code:'EXT-002',serial_number:'SEGUNDO'}));state.delays.set('EXT-001',1100);await openPublicReview(page);const search=page.getByRole('textbox',{name:'Número del equipo',exact:true});await selectValue(page.getByRole('combobox',{name:/^Prefijo(?: o placa)? del equipo$/}),'EXT');await search.fill('001');await expect.poll(()=>state.requests.some(request=>request.body?.p_code==='EXT-001')).toBe(true);await search.fill('002');await expect(page.getByRole('region',{name:'Ficha del equipo'})).toContainText('SEGUNDO');await expect.poll(()=>state.settled).toBe(2);await expect(page.getByRole('region',{name:'Ficha del equipo'})).toContainText('EXT-002');
@@ -69,9 +79,8 @@ for(const width of [1440,768,390])test(`la ficha importada usa H y permite levan
  const facts=page.getByRole('region',{name:'Ficha del equipo',exact:true});await expect(facts).toContainText('LGC-100');await expect(facts).toContainText('000637');
  await expect(facts.getByText('Sin registrar',{exact:true})).toBeVisible();
  await expect(facts.locator('dl>div').filter({hasText:'Última prueba hidrostática'}).locator('dd')).toHaveText('2022');
- await expect(page.getByText('Fecha oficial de la base anterior.',{exact:true})).toBeVisible();
  await expect(page.locator('.er-last-date')).toHaveText('06 oct. 2026');
- await expect(page.getByRole('region',{name:'Antecedentes de la base anterior'})).toHaveCount(0);
+ await expect(page.getByRole('region',{name:'Historial mensual de inspecciones'})).toHaveCount(0);
  await expect(page.getByText('INSPECTOR-ANTERIOR')).toHaveCount(0);
  await newReview(page);const management=page.getByRole('combobox',{name:'Gerencia usuaria',exact:true});await management.click();
  await expect(page.getByRole('searchbox',{name:'Buscar opciones',exact:true})).not.toBeFocused();await page.keyboard.press('Escape');
@@ -82,7 +91,7 @@ for(const width of [1440,768,390])test(`la ficha importada usa H y permite levan
  expect(state.equipment[0].area_id).toBe(user.areas[0].id);expect(state.equipment[0].management_id).toBe(user.id);expect(state.equipment[0].owner_management_id).toBe(owner.id);
  expect(state.inspections[0].equipment_snapshot.last_hydro_year).toBe(2022);expect(state.inspections[0].equipment_snapshot.last_hydro_date).toBeNull();expect(state.inspections[0].employee_code).toBe('1234');
  expect(state.legacy[0].inspector_code).toBe('INSPECTOR-ANTERIOR');expect(state.requests.filter(request=>request.path.endsWith('berry_emergency_legacy_records'))).toHaveLength(0);
- await page.getByRole('tab',{name:'Cartilla de inspección',exact:true}).click();await expect(facts).toContainText('Mantenimiento');await newReview(page);await page.getByRole('button',{name:'Registrar otra revisión de este equipo',exact:true}).click();await expect(page.getByRole('region',{name:'Ubicación usuaria del equipo'})).toHaveCount(0);
+ await expect(facts).toContainText('Mantenimiento');await newReview(page);await expect(page.getByRole('region',{name:'Ubicación usuaria del equipo'})).toHaveCount(0);
 });
 
 test('la ficha importada conserva la asignación ante una respuesta perdida y no repite evidencias ni inspecciones',async({page,context})=>{
@@ -94,11 +103,14 @@ test('la ficha importada conserva la asignación ante una respuesta perdida y no
 
 test('Administración consulta el antecedente H y edita años sin inventar fechas ni mezclar gerencias',async({page,context})=>{
  const state=await mockEmergency(context,true,true),{owner,user}=importedFixture(state);await page.setViewportSize({width:390,height:1000});await enterSafety(page,true,'hub');await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await loadEquipment(page,'LGC-100');
- const history=page.getByRole('region',{name:'Antecedentes de la base anterior',exact:true});await expect(history.locator('details').first()).not.toHaveAttribute('open','');await history.locator('summary').first().click();
- await expect(history).toContainText('INSPECTOR-ANTERIOR');await expect(history).toContainText('Observación privada');
- await expect(history.locator('.er-legacy-months>div').filter({hasText:'Noviembre'}).locator('dd')).toHaveText('06 oct. 2026');
- await expect(history.locator('.er-legacy-months>div').filter({hasText:'Enero'}).locator('dd')).toHaveText('12 enero 2025');await expectAccessible(page);
- await page.getByRole('button',{name:'Editar ficha',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Editar ficha del extintor',exact:true});
+ await page.clock.setFixedTime(new Date('2026-12-11T16:00:00Z'));
+ const history=page.getByRole('region',{name:'Historial mensual de inspecciones',exact:true});await expect(history.locator('details').first()).not.toHaveAttribute('open','');await history.locator('summary').first().click();
+ await expect(history.locator('dt')).toHaveText(['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Setiembre','Octubre','Noviembre','Diciembre']);
+ await expect(history).not.toContainText('INSPECTOR-ANTERIOR');await expect(history).not.toContainText('Observación privada');
+ await expect(history.locator('.er-history-months>div').filter({hasText:'Octubre'}).locator('time')).toHaveText(['06 oct. 2026','17 oct. 2026']);
+ await expect(history.locator('.er-history-months>div').filter({hasText:'Diciembre'})).toHaveAttribute('data-empty','true');
+ await expect(history.locator('.er-history-months>div').filter({hasText:'Enero'}).locator('dd')).toHaveText('Sin información');await expectAccessible(page);
+ await page.getByRole('button',{name:'Editar fecha',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Editar ficha del extintor',exact:true});
  await expect(dialog.getByLabel('Última prueba hidrostática (año)',{exact:true})).toHaveValue('2022');await expect(dialog.getByLabel('Próxima prueba hidrostática (año)',{exact:true})).toHaveValue('2027');
  await selectValue(dialog.getByRole('combobox',{name:'Área usuaria',exact:true}),user.areas[0].id);await dialog.getByRole('button',{name:'Guardar ficha',exact:true}).click();
  await expect(dialog).toHaveCount(0);expect(state.equipment[0].owner_management_id).toBe(owner.id);expect(state.equipment[0].management_id).toBe(user.id);expect(state.equipment[0].last_hydro_date).toBeNull();expect(state.equipment[0].last_hydro_year).toBe(2022);
@@ -107,17 +119,17 @@ test('Administración consulta el antecedente H y edita años sin inventar fecha
 
 test('otra gerencia consulta solo la ficha pública importada sin descargar antecedentes ni identidades',async({page,context})=>{
  const state=await mockEmergency(context,false,true);importedFixture(state,true);const other=state.safety.catalog[1];Object.assign(state.equipment[0],{management_id:other.id,area_id:other.areas[0].id,area_name:other.areas[0].name,management_name:other.name});
- await enterSafety(page,false,'hub');await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await loadEquipment(page,'LGC-100');await expect(page.getByRole('region',{name:'Antecedentes de la base anterior'})).toHaveCount(0);await expect(page.getByText('INSPECTOR-ANTERIOR')).toHaveCount(0);expect(state.requests.filter(request=>request.path.endsWith('berry_emergency_legacy_records'))).toHaveLength(0);
+ await enterSafety(page,false,'hub');await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await loadEquipment(page,'LGC-100');await expect(page.getByRole('region',{name:'Historial mensual de inspecciones'})).toHaveCount(0);await expect(page.getByText('INSPECTOR-ANTERIOR')).toHaveCount(0);expect(state.requests.filter(request=>request.path.endsWith('berry_emergency_legacy_records'))).toHaveLength(0);
 });
 
 test('la consulta inicial trae resúmenes y carga antecedentes, ficha completa e imágenes solo al abrirlos',async({page,context})=>{
- const state=await mockEmergency(context,true,true);importedFixture(state,true);
+ const state=await mockEmergency(context,true,true);importedFixture(state,true);await page.clock.setFixedTime(new Date('2026-12-11T16:00:00Z'));
  const item=state.equipment[0],id='eb000000-0000-4000-8000-000000000099';
  state.inspections.push({id,equipment_id:item.id,management_id:item.management_id!,area_id:item.area_id!,inspector_id:null,worker_name:'Camila Revisora',employee_code:'0007',submission_source:'guest',inspection_date:'2026-11-25',state:'operational',notes:'Revisión de prueba',equipment_snapshot:item,signature_path:'guest/firma.png',photos:[],created_at:'2026-11-25T15:00:00Z'});
  await enterSafety(page,true,'hub');await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await loadEquipment(page,'LGC-100');await expect(page.getByRole('region',{name:'Historial de inspecciones'})).toContainText('Camila Revisora');
  const lists=state.requests.filter(r=>r.path.endsWith('berry_emergency_inspections'));expect(lists.length).toBeGreaterThan(0);expect(lists.every(row=>!new URLSearchParams(row.query).get('select')?.includes('equipment_snapshot')&&!new URLSearchParams(row.query).get('select')?.includes('signature_path'))).toBe(true);
  expect(state.requests.filter(r=>r.path.endsWith('berry_emergency_legacy_records'))).toHaveLength(0);expect(state.requests.some(r=>r.path.includes('/storage/'))).toBe(false);
- const legacy=page.getByRole('region',{name:'Antecedentes de la base anterior'});await legacy.locator('summary').first().click();await expect(legacy).toContainText('INSPECTOR-ANTERIOR');await legacy.locator('summary').first().click();await legacy.locator('summary').first().click();expect(state.requests.filter(r=>r.path.endsWith('berry_emergency_legacy_records'))).toHaveLength(1);
+ const legacy=page.getByRole('region',{name:'Historial mensual de inspecciones'});await legacy.locator('summary').first().click();await expect(legacy).toContainText('25 nov. 2026');await legacy.locator('summary').first().click();await legacy.locator('summary').first().click();expect(state.requests.filter(r=>r.path.endsWith('berry_emergency_legacy_records'))).toHaveLength(1);
  await page.getByRole('button',{name:/Ver inspección de Camila Revisora/}).click();await expect(page.getByRole('dialog',{name:'Inspección · LGC-100',exact:true})).toContainText('0007');
  expect(state.requests.some(r=>r.path.endsWith('berry_emergency_inspections')&&new URLSearchParams(r.query).get('id')==='eq.'+id)).toBe(true);
  await expect(page.getByRole('dialog').locator('.er-detail-images img')).toHaveCount(1);
