@@ -16,6 +16,11 @@ async function seed(page:import('@playwright/test').Page){
 async function inbox(page:import('@playwright/test').Page){await page.reload();await page.getByRole('button',{name:'Buzón de Inspecciones',exact:true}).click();}
 test('prioridades combinan vencimiento y revisión sin contar observaciones aprobadas',async({page})=>{
  await seed(page);await inbox(page);const rows=page.locator('.inspection-list-row');await expect(rows).toHaveCount(3);
+ const receivedCard=rows.filter({hasText:'Vencida'});
+ await expect(receivedCard.locator('.inspection-card-top .list-status')).toBeVisible();
+ await expect(receivedCard.locator('.inspection-card-top .registration-list-code')).toBeVisible();
+ await expect(receivedCard.locator('.inspection-card-people')).toContainText('Inspectora de prueba');
+ await expect(receivedCard.locator('.inspection-card-footer').getByRole('button',{name:'Revisar inspección'})).toBeVisible();
  const filters=page.getByRole('group',{name:'Estado de los informes a mi cargo',exact:true});
  await expect(filters.getByRole('button')).toHaveCount(5);
  await expect(filters.getByRole('button',{name:'Bandeja de Entrada',exact:true})).toHaveAttribute('aria-pressed','true');

@@ -132,8 +132,8 @@
 @media(prefers-reduced-motion:no-preference){.workspace-state-tab,.workspace-admin-navigation>button{transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease}.workspace-collection .inspection-list-row{transition:background-color .16s ease}.workspace-collection .inspection-list-row:hover{background:#fbfcf8}}
 @media(forced-colors:active){.workspace-heading-icon,.workspace-state-icon,.workspace-admin-icon{border:1px solid ButtonText}.workspace-state-tab[aria-pressed=true],.workspace-admin-navigation>button[aria-current=page]{outline:2px solid Highlight;outline-offset:-3px}}
 
-.app-shell .workspace-collection .inspection-list--owned{display:grid;gap:12px;padding:14px}
-.app-shell .workspace-collection .inspection-list--owned .inspection-list-row{
+.app-shell .workspace-collection .inspection-list--cards{display:grid;gap:12px;padding:14px}
+.app-shell .workspace-collection .inspection-list--cards .inspection-list-row{
  display:grid;grid-template-columns:minmax(0,1fr);gap:13px;padding:18px;
  border:1px solid #dfe6db;border-radius:15px;background:#fff;
 }
@@ -142,8 +142,8 @@
 .app-shell [data-inspection-state=review] .inspection-card-top .list-status{background:#f2ebfc;color:#694191}
 .app-shell [data-inspection-state=closed] .inspection-card-top .list-status{background:#e7f0fd;color:#235b91}
 .inspection-card-top .registration-list-code{font-size:11px;color:#526552;overflow-wrap:anywhere}
-.app-shell .workspace-collection .inspection-list--owned .inspection-list-info{grid-column:1;gap:10px}
-.inspection-list--owned .list-inspected-area{font-size:clamp(16px,2vw,19px);line-height:1.4;color:#183f32;overflow-wrap:anywhere}
+.app-shell .workspace-collection .inspection-list--cards .inspection-list-info{grid-column:1;gap:10px}
+.inspection-list--cards .list-inspected-area{font-size:clamp(16px,2vw,19px);line-height:1.4;color:#183f32;overflow-wrap:anywhere}
 .inspection-card-people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
 .inspection-card-people dt{color:#4d6250;font-size:11px;font-weight:700}
 .inspection-card-people dd{margin:3px 0 0;color:#32483b;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
@@ -160,8 +160,8 @@
  .app-shell .inspection-list-stats .workspace-state-icon{width:26px}
  .app-shell .inspection-list-stats .workspace-state-icon svg{width:17px;height:17px}
  .app-shell .inspection-list-stats.workspace-state-tabs .workspace-state-count{font-size:18px}
- .app-shell .workspace-collection .inspection-list--owned{padding:10px}
- .app-shell .workspace-collection .inspection-list--owned .inspection-list-row{padding:14px}
+ .app-shell .workspace-collection .inspection-list--cards{padding:10px}
+ .app-shell .workspace-collection .inspection-list--cards .inspection-list-row{padding:14px}
  .inspection-card-people{grid-template-columns:minmax(0,1fr);gap:7px}
  .inspection-card-actions{width:100%;margin-left:0}
  .inspection-card-actions>.button{flex:1}

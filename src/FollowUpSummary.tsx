@@ -1,4 +1,4 @@
-import { useContext, useId } from 'react';
+import { useContext, useId, useState } from 'react';
 import { ChevronDown, ClipboardCheck, FileText, UsersRound } from 'lucide-react';
 import { AccountDirectory } from './AccountDirectory';
 import { readAccounts } from './accounts';
@@ -24,14 +24,29 @@ export function FollowUpSummary({ inspection, actorId }: { inspection: Inspectio
       <PeopleGroup label={inspectors.length === 1 ? 'Responsable de la Inspección' : 'Responsables de la Inspección'} people={inspectors} directory={directory} inspection={inspection} actorId={actorId} kind="inspection"/>
       <PeopleGroup label={inspection.responsibles.length === 1 ? 'Responsable del Levantamiento' : 'Responsables del Levantamiento'} people={inspection.responsibles} directory={directory} inspection={inspection} actorId={actorId} kind="correction"/>
     </div>
-    <details className="followup-report-details" key={inspection.id}>
-      <summary><FileText size={16} aria-hidden="true"/><span>Detalles de la Inspección</span><small aria-hidden="true">Objetivo, Causa y Conclusiones</small><ChevronDown size={16} className="followup-details-chevron" aria-hidden="true"/></summary>
-      <div className="followup-report-texts">
-        <section><h3>Objetivo</h3><p>{inspection.objective || 'Sin indicar'}</p></section>
-        <section><h3>Descripción de la Causa</h3><p>{inspection.unfavorableCause || 'Sin indicar'}</p></section>
-        <section><h3>Conclusiones y Recomendaciones</h3><p>{closingRemarksOf(inspection)}</p></section>
+    <InspectionDetails key={inspection.id} inspection={inspection}/>
+  </div>;
+}
+
+function InspectionDetails({ inspection }: { inspection: Inspection }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  return <div className="followup-report-details">
+    <button type="button" className="followup-details-toggle" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpanded(value => !value)}>
+      <FileText size={16} aria-hidden="true"/>
+      <span>Detalles de la Inspección</span>
+      <small aria-hidden="true">Objetivo, Causa y Conclusiones</small>
+      <ChevronDown size={16} className="followup-details-chevron" aria-hidden="true"/>
+    </button>
+    <div id={detailsId} className="followup-details-panel" data-expanded={expanded} inert={!expanded}>
+      <div className="followup-details-clip">
+        <div className="followup-report-texts">
+          <section><h3>Objetivo</h3><p>{inspection.objective || 'Sin indicar'}</p></section>
+          <section><h3>Descripción de la Causa</h3><p>{inspection.unfavorableCause || 'Sin indicar'}</p></section>
+          <section><h3>Conclusiones y Recomendaciones</h3><p>{closingRemarksOf(inspection)}</p></section>
+        </div>
       </div>
-    </details>
+    </div>
   </div>;
 }
 
