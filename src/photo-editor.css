@@ -10,41 +10,48 @@
 .photo-studio-history>button,.photo-zoom>button,.photo-studio .photo-shape-actions>button{display:grid;place-items:center;flex:none;width:36px;height:36px;min-height:36px;padding:7px;border:0;border-radius:50%;background:#edf2e6;color:#244b38}
 .photo-zoom output{min-width:36px;font-size:10px;text-align:center;font-variant-numeric:tabular-nums;color:#53664f}
 .photo-editor-workspace{display:flex;flex:1;min-width:0;min-height:80px;overflow:hidden}
-.photo-studio .photo-editor-stage{display:block;flex:1;min-width:0;min-height:0;padding:0;border:0;border-radius:12px;overflow:auto;overscroll-behavior:contain;background:#f1f4ee;scrollbar-width:thin;scrollbar-color:#9eaf90 #f1f4ee}
+.photo-studio .photo-editor-stage{display:block;flex:1;min-width:0;min-height:0;padding:0;border:0;border-radius:12px;overflow:auto;touch-action:none;overscroll-behavior:contain;background:#f1f4ee;scrollbar-width:thin;scrollbar-color:#9eaf90 #f1f4ee}
 .photo-editor-surface{display:grid;place-items:center;min-width:100%;min-height:100%}
 .photo-editor-canvas{flex:none;box-shadow:0 4px 32px #183f321a}
 .photo-studio .photo-editor-stage svg{display:block;width:100%;height:100%;max-width:none;touch-action:none;user-select:none;background:#fff}
 .photo-editor-stage.is-panning svg{cursor:grab}.photo-editor-stage.is-panning svg:active{cursor:grabbing}
 .photo-editor-stage [data-shape-type]{cursor:move}
 .photo-editor-dock{flex-shrink:0;display:flex;flex-direction:column;gap:8px;padding:8px 12px 0;border-radius:18px;background:#f5f8f1;border:1px solid #dce5d6}
-.photo-editor-context:empty{display:none}
+
 .photo-studio .photo-shape-actions{flex:none;display:flex;flex-wrap:nowrap;gap:4px;margin:0}
 .photo-studio .photo-shape-actions>button{width:32px;height:32px;min-height:32px;background:#e9efdf}
 .photo-studio .photo-editor-toolbar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;min-width:0;padding:2px 0 6px;border-bottom:1px solid #dce5d6}
-.photo-studio .photo-editor-toolbar>button,.photo-studio .photo-editor-toolbar .location-select-compact>.location-select-trigger{
+.photo-studio .photo-editor-toolbar>button,.photo-studio .photo-floating-tools>button{
  display:grid;place-items:center;flex:0 0 44px;width:44px;height:42px;min-width:0;min-height:42px;
  padding:0;border:1px solid transparent;border-radius:11px;background:transparent;color:#244b38;
 }
-.photo-studio .photo-editor-toolbar>button[aria-pressed=true],.photo-studio .photo-editor-toolbar .photo-tool-selected>.location-select-trigger{background:#244b38;color:#fff}
-.photo-studio .location-select-compact .location-select-icon{position:relative;display:grid;place-items:center;margin:0;color:inherit}
-.photo-studio .location-select-compact .location-select-icon>svg{width:20px;height:20px}
-.photo-studio .location-select-compact .location-select-value,.photo-studio .location-select-compact .location-select-chevron{display:none}
-.photo-studio .location-select-compact .location-select-menu{width:158px;max-width:calc(100vw - 30px)}
-.photo-studio :is(.photo-color-menu,.photo-stroke-menu) .location-select-menu{left:auto;right:0}
-.photo-studio .location-select-compact .location-select-option{justify-content:flex-start;gap:8px;padding-inline:8px}
-.photo-studio .location-select-compact .location-select-option>span:nth-child(2){flex:1}
-.photo-studio .location-select-option-icon{display:grid;place-items:center;flex:0 0 22px}
-.photo-color-swatch,.photo-current-color{display:block;width:17px;height:17px;border:1px solid #71847d;border-radius:50%}
-.photo-current-color{position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;box-shadow:0 0 0 1px #fff}
+ .photo-studio .photo-editor-toolbar>button[aria-pressed=true],.photo-studio .photo-floating-tools>button[data-active=true],.photo-studio .photo-floating-tools>button[aria-expanded=true]{background:#244b38;color:#fff}
+.photo-floating-tools{position:relative;flex:none}
+.photo-studio .photo-floating-tools>button{position:relative}
+.photo-floating-options{
+ position:absolute;z-index:3;bottom:calc(100% + 8px);left:50%;display:grid;grid-template-columns:repeat(4,40px);gap:5px;
+ visibility:hidden;opacity:0;pointer-events:none;transform:translate(-50%,12px) scale(.92);transform-origin:bottom center;
+ transition:transform .2s ease,opacity .2s ease,visibility 0s linear .2s;
+}
+.photo-floating-tools:nth-last-child(-n+3) .photo-floating-options{left:auto;right:-8px;transform:translateY(12px) scale(.92);transform-origin:bottom right}
+.photo-floating-options[data-open=true]{visibility:visible;opacity:1;pointer-events:auto;transform:translate(-50%,0);transition-delay:0s}
+.photo-floating-tools:nth-last-child(-n+3) .photo-floating-options[data-open=true]{transform:translateY(0)}
+.photo-studio .photo-floating-options>button{
+ display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border:1px solid #cbd8c4;border-radius:13px;
+ color:#244b38;background:#fff;box-shadow:0 3px 12px #183f3233;
+}
+.photo-studio .photo-floating-options>button[aria-pressed=true]{background:#e5eddc;border-color:#244b38;box-shadow:inset 0 0 0 1px #244b38,0 3px 12px #183f3233}
+.photo-color-swatch,.photo-current-color{display:block;width:19px;height:19px;border:1px solid #71847d;border-radius:50%}
+.photo-current-color{position:absolute;right:6px;bottom:6px;width:9px;height:9px;box-shadow:0 0 0 1px #fff}
+@media(prefers-reduced-motion:reduce){.photo-floating-options{transition:none}}
+@media(pointer:coarse){.photo-studio .photo-zoom{display:none}}
 .photo-studio button:hover:enabled{filter:brightness(.96)}
 .photo-studio button:focus-visible,.photo-studio input:focus-visible{outline:2px solid #526f42;outline-offset:3px}
 .photo-studio button:disabled{opacity:.4;cursor:default}
-.photo-crop-presets{display:flex;justify-content:center;gap:6px;flex-wrap:nowrap;margin:0 0 6px}
-.photo-crop-presets>button{min-height:32px;padding:5px 12px;border:1px solid #bdcbb6;border-radius:18px;background:transparent;font-size:12px;color:#244b38}
-.photo-crop-presets>button[aria-pressed=true]{background:#244b38;border-color:#244b38;color:#ffffff}
 .photo-studio .photo-crop-actions{display:flex;justify-content:center;flex-wrap:nowrap;gap:8px;margin:0}
 .photo-studio .photo-crop-actions>.button{min-height:34px;padding:7px 12px;font-size:12px;border-radius:18px;background:#e9efdf;color:#244b38;border:1px solid #bdcbb6;box-shadow:none}
 .photo-studio .photo-crop-actions>.button-primary{background:#244b38;color:#ffffff;border-color:#244b38}
+.photo-studio .photo-crop-actions>.photo-crop-rotate{flex:none;width:38px;padding-inline:0}
 .photo-studio .photo-editor-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;flex-shrink:0;gap:12px;margin:0;padding:0 0 8px;border:0}
 .photo-studio .photo-editor-footer>.photo-editor-cancel{display:grid;place-items:center;flex:none;width:42px;height:42px;padding:9px;border:0;border-radius:50%;color:#244b38;background:#e9efdf}
 .photo-studio .photo-tool-status{flex:1;min-width:0;margin:0;font-size:12px;line-height:1.4;text-align:center;color:#53664f}
@@ -61,12 +68,11 @@
  .photo-studio-history>button,.photo-zoom>button{width:32px;height:32px;min-height:32px;padding:6px}
  .photo-editor-dock{padding:6px 8px 0;gap:6px;border-radius:16px}
  .photo-studio .photo-editor-toolbar{gap:3px}
- .photo-studio .photo-editor-toolbar>button,.photo-studio .photo-editor-toolbar .location-select-compact>.location-select-trigger{
+ .photo-studio .photo-editor-toolbar>button,.photo-studio .photo-floating-tools>button{
   width:clamp(32px,9.6vw,42px);flex-basis:clamp(32px,9.6vw,42px);height:42px;min-height:42px
  }
  .photo-studio .photo-editor-footer{padding-bottom:6px;gap:8px}
  .photo-studio .photo-editor-footer>.button.button-primary{min-height:40px;min-width:108px;padding:9px 16px}
- .photo-crop-presets>button{padding:5px 10px}
 }
 @media(max-height:520px) and (min-width:500px){
  :root .modal.photo-editor-dialog{height:var(--photo-viewport-height,100dvh);max-height:none;width:100vw;padding:6px 10px;border-radius:0}
@@ -76,7 +82,7 @@
  .photo-editor-dock{grid-column:2;grid-row:1/3;padding-top:44px;justify-content:flex-end}
  .photo-studio .photo-editor-toolbar{flex-wrap:wrap;justify-content:center;overflow:visible;flex-shrink:0}
 }
-@media(prefers-reduced-motion:no-preference){.photo-studio .photo-editor-toolbar>button,.photo-studio .location-select-compact>.location-select-trigger{transition:background-color .16s ease,color .16s ease,box-shadow .16s ease}}
+@media(prefers-reduced-motion:no-preference){.photo-studio .photo-editor-toolbar>button,.photo-studio .photo-floating-tools>button{transition:background-color .16s ease,color .16s ease,box-shadow .16s ease}}
 
 .photo-viewer-stage.is-gallery{touch-action:pan-y pinch-zoom}
 .photo-gallery-frame{position:relative;height:min(64dvh,calc(100dvh - 210px));max-height:680px;min-height:120px;overflow:hidden;border-radius:10px;background:#f4f6f0;isolation:isolate}
