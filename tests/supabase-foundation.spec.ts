@@ -1,4 +1,5 @@
 import { test, expect } from './test-fixture';
+import { selectLocation } from './location-fixture';
 
 test('cliente público preparado reconoce la estructura sin activar sincronización ni iniciar sesión', async ({ page }) => {
   await page.route('**/api/people?*', route => route.fulfill({ json: { people: [] } }));
@@ -18,5 +19,8 @@ test('cliente público preparado reconoce la estructura sin activar sincronizaci
     return supabaseFoundationStatus();
   });
   expect(status.sync_ready).toBe(false); expect(calls).toBe(1);
-  await expect(page.getByLabel('Área e instalación inspeccionada')).toBeVisible();
+  await selectLocation(page, 'Sede', 'Fundo');
+  await selectLocation(page, 'Zona de inspección', 'Armonía II');
+  await expect(page.getByRole('region', { name: 'Área e instalación inspeccionada', exact: true })).toContainText('Armonía II');
+  expect(calls).toBe(1);
 });

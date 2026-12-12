@@ -47,7 +47,7 @@ export function ResponsiblePicker({ value, onChange, error, excludedIds, exclude
   };
   const currentPerson = value.personId ? (directory || readAccounts()).find(a => a.id === value.personId || a.email.toLowerCase() === value.email.toLowerCase()) : undefined;
   const person = currentPerson || value;
-  const selectedDetails = purpose === 'receive' && showEmail ? areaDisplayName(person) : organizationDetails(person, { includeManagement: !inspectionCard });
+  const selectedDetails = purpose === 'receive' && showEmail ? areaDisplayName(person) : organizationDetails(person, { includeManagement: purpose === 'receive' || !inspectionCard });
   const selected = inspectionCard && !!value.personId;
   const hint = value.personId
     ? showDetails ? selectedDetails || (purpose === 'receive' ? 'Área por completar.' : 'Área y puesto por completar.') : undefined
