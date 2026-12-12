@@ -33,16 +33,17 @@ test('el teclado cruza diciembre sin cambiar el valor hasta confirmar y Hoy sigu
   await calendar.getByRole('button', { name: 'Hoy', exact: true }).click(); await expect(field).toHaveValue('2026-11-30');
 });
 
-test('las inspecciones de equipos bloquean las fechas futuras en el calendario y conservan la fecha del formulario', async ({ page, context }) => {
+test('las inspecciones de equipos muestran la fecha del día sin permitir su edición', async ({ page, context }) => {
   await page.clock.setFixedTime(new Date('2026-11-29T15:00:00Z')); await mockEmergency(context, false, true); await openPublicReview(page);
   await selectValue(page.getByRole('combobox', { name: 'Prefijo o placa del equipo', exact: true }), 'EXT');
   await page.getByRole('textbox', { name: 'Número del equipo', exact: true }).fill('001');
   await page.getByRole('button', { name: 'Nueva inspección', exact: true }).click();
-  const field = page.getByRole('textbox', { name: 'Fecha de inspección', exact: true }); await field.click();
-  const calendar = page.getByRole('dialog', { name: 'Selecciona una fecha', exact: true });
-  await expect(calendar.locator('[data-date="2026-11-30"]')).toBeDisabled(); await expect(calendar.getByRole('button', { name: 'Mes siguiente', exact: true })).toBeDisabled();
-  await calendar.locator('[data-date="2026-11-28"]').click(); await expect(field).toHaveValue('2026-11-28');
-  await field.click(); await expect(calendar.getByRole('gridcell', { selected: true })).toHaveText('28'); await expectAccessible(page);
+  const date = page.locator('.er-record-value time');
+  await expect(date).toHaveAttribute('datetime','2026-11-29');
+  await expect(date).toHaveText('29 nov. 2026');
+  await expect(page.getByRole('textbox', { name: 'Fecha de inspección', exact: true })).toHaveCount(0);
+  await expectAccessible(page);
+
 });
 
 test('el vencimiento conserva solo mes y año y cierra el calendario sin cerrar la ficha del equipo', async ({ page, context }) => {

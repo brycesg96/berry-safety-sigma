@@ -10,7 +10,7 @@ import type { EmergencyState } from './emergency-states';
 export type { EmergencyState } from './emergency-states';
 export { EMERGENCY_STATES } from './emergency-states';
 export type EmergencyEquipment={identifier_kind?:'code'|'plate'|null;id:string;kind:EmergencyKind;code:string;area_id:string|null;management_id:string|null;location:string;serial_number:string;brand:string;agent:string;capacity:string;manufacture_year:number|null;expiry_month:string;last_hydro_date:string|null;next_hydro_date:string|null;enabled:boolean;revision:number;area_name?:string;management_name?:string;owner_management_id?:string|null;owner_name?:string|null;owner_management_name?:string|null;classification?:string;placement_kind?:string;last_hydro_year?:number|null;next_hydro_year?:number|null;legacy_available?:boolean;legacy_years?:{manufacture:string|null;last_hydro:string|null;next_hydro:string|null}|null};
-export type EmergencyInspection={id:string;equipment_id:string;management_id:string;area_id:string;inspector_id:string|null;worker_name:string;employee_code:string;submission_source:'guest'|'account';inspection_date:string;state:EmergencyState;notes:string;equipment_snapshot:EmergencyEquipment;signature_path:string;photos:{path:string;name:string;mime:string}[];created_at:string};
+export type EmergencyInspection={id:string;equipment_id:string;management_id:string;area_id:string;inspector_id:string|null;worker_name:string;employee_code:string;submission_source:'guest'|'account';inspection_date:string;state:EmergencyState;notes:string;equipment_snapshot:EmergencyEquipment;signature_path:string|null;photos:{path:string;name:string;mime:string}[];created_at:string};
 export type EmergencyHistoryItem=Pick<EmergencyInspection,'id'|'equipment_id'|'worker_name'|'inspection_date'|'state'|'submission_source'|'created_at'>;
 export type EmergencyLookup={equipment:EmergencyEquipment;latest:{inspection_date:string;state:EmergencyState|null;state_label?:string;source?:'legacy';date_column?:'H';photos?:{path:string;name:string}[]}|null;canReview:boolean};
 export type EmergencyValues={worker_name:string;employee_code:string;inspection_date:string;state:EmergencyState|'';notes:string;area_id?:string;location?:string};
@@ -103,6 +103,13 @@ export async function emergencyInspectionDates(equipmentId:string,year:string,ha
  }
  return [...dates].sort();
 }
+export type EmergencyCatalogOptions = Record<'brand'|'agent'|'capacity', string[]>;
+export async function emergencyCatalogOptions(): Promise<EmergencyCatalogOptions> {
+ const {data,error}=await supabaseClient().rpc('berry_emergency_catalog_options').abortSignal(AbortSignal.timeout(15000));
+ if(error)throw failure(error);
+ if(!data||!['brand','agent','capacity'].every(key=>Array.isArray(data[key])&&data[key].every((value:unknown)=>typeof value==='string')))throw new Error('No pudimos cargar las opciones del inventario.');
+ return data;
+}
 export async function saveEmergencyEquipment(id:string,expected:number,data:Record<string,unknown>){const{identifier_kind,...values}=data;const result=await supabaseClient().rpc('berry_save_emergency_equipment',{p_id:id,p_expected:expected,p_data:values,...(identifier_kind?{p_identifier_kind:identifier_kind}:{})}).abortSignal(AbortSignal.timeout(20000));if(result.error)throw failure(result.error);if(result.data?.id!==id)throw new Error('No pudimos verificar la ficha guardada. Busca el código antes de repetir el registro.');return result.data as EmergencyEquipment;}
 function imageFile(evidence:Evidence,role:'signature'|'photo'):ReviewFile{
  const match=evidence.data.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);if(!match)throw new Error('Usa una imagen PNG, JPG o WebP válida.');
@@ -110,17 +117,21 @@ function imageFile(evidence:Evidence,role:'signature'|'photo'):ReviewFile{
  if(bytes.length>(role==='signature'?1048576:2097152))throw new Error(role==='signature'?'La firma debe pesar como máximo 1 MB.':'Cada evidencia debe pesar como máximo 2 MB después de prepararla.');
  return{id:evidence.id,role,name:evidence.name.replace(/[\\/\r\n]/g,'_').slice(0,200),mime:match[1],size:bytes.length,blob:new Blob([bytes],{type:match[1]}),uploaded:false};
 }
-export function prepareEmergencyIntent(equipment:EmergencyEquipment,values:EmergencyValues,signature:Evidence,photos:EmergencyPhotos,publicPhotos=false):EmergencyIntent{
+export function prepareEmergencyIntent(equipment:EmergencyEquipment,values:EmergencyValues,signature:Evidence|null,photos:EmergencyPhotos,publicPhotos=false):EmergencyIntent{
  if(values.notes.length>EMERGENCY_NOTES_MAX_LENGTH)throw new Error('Las observaciones deben tener como máximo 250 caracteres.');
  if(!photos.equipment||!photos.card||photos.equipment.id===photos.card.id)throw new Error('Adjunta una foto del extintor completo y otra de su cartilla.');
  const input={...values};if(equipment.area_id)delete input.area_id;if(equipment.location.trim())delete input.location;
- return{publicPhotos,id:crypto.randomUUID(),token:guestToken(),started:false,equipment,values:input,files:[imageFile(signature,'signature'),...(['equipment','card'] as const).map(kind=>imageFile({...photos[kind]!,name:EMERGENCY_PHOTO_LABELS[kind]},'photo'))]};
+ return{publicPhotos,id:crypto.randomUUID(),token:guestToken(),started:false,equipment,values:input,files:[...(signature?[imageFile(signature,'signature')]:[]),...(['equipment','card'] as const).map(kind=>imageFile({...photos[kind]!,name:EMERGENCY_PHOTO_LABELS[kind]},'photo'))]};
 }
 export async function submitEmergency(intent:EmergencyIntent,account:boolean,onPhase:(phase:string)=>void):Promise<EmergencyReceipt>{
  if(!navigator.onLine)throw new Error('Necesitas conexión para registrar la inspección. Conservamos tus datos en esta pantalla.');
- const api=client(account);intent.started=true;onPhase('Preparando inspección…');
- const{data:ticket,error}=await api.rpc('berry_begin_emergency_inspection',{p_id:intent.id,p_token:intent.token,p_kind:intent.equipment.kind,p_code:intent.equipment.code,p_expected:intent.equipment.revision,p_input:{...intent.values,files:intent.files.map(({id,role,name,mime,size})=>({id,role,name,mime,size}))},...(intent.publicPhotos?{p_public_photos_version:'202611290034'}:{})}).abortSignal(AbortSignal.timeout(20000));
- if(error)throw failure(error);if(intent.publicPhotos&&ticket?.version!=='202611290034')throw new Error('No pudimos verificar el permiso de las fotografías. Reintenta el mismo envío.');if(ticket?.id!==intent.id||!Array.isArray(ticket.files)||ticket.files.length!==intent.files.length)throw new Error('No pudimos verificar los permisos de esta inspección. Reintenta sin cambiar los archivos.');
+ const api=client(account);
+ const version=intent.files.some(file=>file.role==='signature')?(intent.publicPhotos?'202611290034':undefined):'202612120036';
+ const fields:Partial<EmergencyValues>={...intent.values};
+ if(account&&version==='202612120036')delete fields.employee_code;
+ intent.started=true;onPhase('Preparando inspección…');
+ const{data:ticket,error}=await api.rpc('berry_begin_emergency_inspection',{p_id:intent.id,p_token:intent.token,p_kind:intent.equipment.kind,p_code:intent.equipment.code,p_expected:intent.equipment.revision,p_input:{...fields,files:intent.files.map(({id,role,name,mime,size})=>({id,role,name,mime,size}))},...(version?{p_public_photos_version:version}:{})}).abortSignal(AbortSignal.timeout(20000));
+ if(error)throw failure(error);if(version&&ticket?.version!==version)throw new Error('No pudimos verificar el permiso de las fotografías. Reintenta el mismo envío.');if(ticket?.id!==intent.id||!Array.isArray(ticket.files)||ticket.files.length!==intent.files.length)throw new Error('No pudimos verificar los permisos de esta inspección. Reintenta sin cambiar los archivos.');
  for(const[index,file]of intent.files.entries()){
   const ext=file.mime==='image/jpeg'?'jpg':file.mime==='image/webp'?'webp':'png',path=ticket.public_photos&&file.role==='photo'?`published/${intent.id}/${file.id}.${ext}`:`public/${intent.id}/${intent.token}/${file.id}.${ext}`;
   if(!ticket.files.some((entry:{id:string;path:string})=>entry.id===file.id&&entry.path===path))throw new Error('El permiso de un archivo no corresponde al envío. Reintenta la inspección original.');

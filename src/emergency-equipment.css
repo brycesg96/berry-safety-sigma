@@ -79,7 +79,6 @@
 .er-section-heading{display:flex;gap:12px;align-items:flex-start;margin-bottom:22px}
 .er-section-heading>span{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:11px;background:#edf4f7;color:#2b5c70}
 .er-section-heading p{font-size:13px;line-height:1.6;color:var(--er-muted);margin:0}
-.er-inspection-month{display:block;font-size:11px;line-height:1.5;color:var(--er-muted);margin-top:7px}
 .er-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
 .er-form-grid>.field{min-width:0}
 .er-attachments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:20px 0}
@@ -194,7 +193,6 @@
 }
 
 .er-inspection-form .er-form-grid{align-items:end}
-.er-inspection-form .er-user-fields{margin-bottom:0}
 .er-inspection-form .er-notes-field textarea{min-height:72px;height:76px;max-height:180px;resize:vertical}
 .er-inspection-form .er-notes-field .field-hint{display:block;text-align:right;color:var(--er-muted);font-size:11px;margin-top:6px}
 @media(max-width:600px){.er-inspection-form .er-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.er-inspection-form .er-form-grid>.field{min-width:0}.er-inspection-form .er-form-grid .field>label{font-size:12px;line-height:1.5}.er-inspection-form .er-form-grid input{min-width:0;max-width:100%;font-size:16px;padding-inline:10px}.er-inspection-form .er-notes-field textarea{font-size:16px;min-height:72px}}
@@ -228,3 +226,13 @@
  .er-inspection-form .er-required-photo-preview{height:112px;flex:0 0 112px;margin-top:auto}
  .er-inspection-form .er-required-photo>.button{min-height:44px;font-size:11px;gap:5px;padding:8px 6px}
 }
+
+.er-static-field .er-static-label{display:block;font-size:13px;font-weight:600;margin-bottom:8px;color:var(--berry-text,#244b38)}
+.er-record-value{display:flex;align-items:center;gap:10px;min-height:50px;padding:11px 13px;border:1px solid #d8e5dc;border-radius:9px;background:#f1f7f1;color:#244b38;user-select:none}
+.er-record-value svg{flex:none;color:#547b62}
+.er-record-value strong{font-weight:650}
+.er-record-value small{display:block;color:#53664f}
+.er-inspector-name,.er-catalog-options-error{grid-column:1/-1}
+@media(max-width:600px){.er-review-date,.er-equipment-state{grid-column:1/-1}}
+.er-static-field{min-width:0}
+.er-inspection-form .er-attachments[data-signature=false]{grid-template-columns:minmax(0,1fr)}

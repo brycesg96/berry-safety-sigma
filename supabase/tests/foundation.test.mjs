@@ -2397,6 +2397,45 @@ test('a conflicting equipment code rolls back the entire namespace rename; retir
  assert.equal((await selection()).rows[0].value.selection.value,'NUE');
 });
 
+test('field reviews enforce Lima dates and guest legajos, preserve older signatures, and publish only the two photos',async()=>{
+ const oldSignatures=(await db.query('select id,signature_path from public.berry_emergency_inspections order by id')).rows;
+ const sql=await readFile(new URL('../migrations/202612120036_emergency_field_review.sql',import.meta.url),'utf8');
+ await db.exec(sql);await db.exec(sql);
+ assert.deepEqual((await db.query('select id,signature_path from public.berry_emergency_inspections order by id')).rows,oldSignatures);
+ await denied(()=>as('anon',null,'select public.berry_emergency_catalog_options()'));
+ await denied(()=>safetyAs('worker','select public.berry_emergency_catalog_options()'));
+ const options=(await safetyAs('admin','select public.berry_emergency_catalog_options() value')).rows[0].value;
+ for(const key of ['brand','agent','capacity'])assert.ok(Array.isArray(options[key])&&options[key].every(value=>value.trim()===value&&value!==''));
+
+ const revision=(await db.query('select revision from public.berry_emergency_equipment where id=$1',[cartillaEquipment])).rows[0].revision;
+ const legacyInput={...cartillaInput,inspection_date:'2026-11-24',notes:'x'.repeat(300),files:emgFiles};
+ const legacy=(await cartillaBegin(cartillaIds[2],legacyInput,revision)).rows[0].value;
+ assert.equal(legacy.completed,true);assert.equal(legacy.version,'202611290034');
+ assert.ok(legacy.files.some(file=>file.role==='signature'));
+ const beginSql="select public.berry_begin_emergency_inspection($1,$2,'extinguisher','CRT-001',$3,$4,'202612120036') value";
+ const guestId='ff100000-0000-4000-8000-000000000010',accountId='ff100000-0000-4000-8000-000000000011';
+ const input={...cartillaInput,employee_code:'',inspection_date:'2000-01-01',files:cartillaFiles.slice(1)};
+ await assert.rejects(()=>as('anon',null,beginSql,[guestId,cartillaToken,revision,input]),error=>error.code==='22023');
+ const guestInput={...input,employee_code:'0017'};
+ const guest=(await as('anon',null,beginSql,[guestId,cartillaToken,revision,guestInput])).rows[0].value;
+ assert.equal(guest.files.length,2);assert.ok(guest.public_photos);
+ await cartillaStore(guest);
+ const guestReceipt=(await cartillaFinish(guestId)).rows[0].value;
+ const limaDay=(await db.query("select ((clock_timestamp() at time zone 'America/Lima')::date)::text value")).rows[0].value;
+ assert.equal(guestReceipt.inspection_date,limaDay);
+ const retry=(await as('anon',null,beginSql,[guestId,cartillaToken,revision,{...guestInput,inspection_date:'2000-01-02'}])).rows[0].value;
+ assert.equal(retry.completed,true);assert.deepEqual(retry.files,guest.files);
+ assert.equal((await cartillaVisible(guest.files.map(file=>file.path))).length,2);
+ assert.deepEqual((await db.query('select signature_path,employee_code from public.berry_emergency_inspections where id=$1',[guestId])).rows[0],{signature_path:null,employee_code:'0017'});
+
+ const account=(await safetyAs('worker',beginSql,[accountId,cartillaToken,revision,{...input,worker_name:'Nombre ajeno',employee_code:'sobrante'}])).rows[0].value;
+ for(const file of account.files)await safetyAs('worker',"insert into storage.objects(bucket_id,name,metadata)values('berry-emergency-evidence',$1,$2)",[file.path,{size:file.size,mimetype:file.mime}]);
+ await safetyAs('worker','select public.berry_finish_emergency_inspection($1,$2)',[accountId,cartillaToken]);
+ const saved=(await db.query('select signature_path,employee_code,worker_name from public.berry_emergency_inspections where id=$1',[accountId])).rows[0];
+ assert.equal(saved.signature_path,null);assert.equal(saved.employee_code,'');
+ assert.equal(saved.worker_name,(await db.query('select full_name from public.berry_profiles where id=$1',[safetyUsers.worker])).rows[0].full_name);
+});
+
 let failed;
 try {
   await setup();
