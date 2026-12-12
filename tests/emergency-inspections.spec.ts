@@ -32,12 +32,16 @@ test('respuesta de recepción perdida y subida parcial reintentan el mismo enví
  const cartilla=page.locator('.er-review-turn');
  await cartilla.evaluate(node=>{
   node.addEventListener('animationstart',event=>{
-   if(event.animationName==='er-review-enter'&&event.target instanceof HTMLElement)node.dataset.lastTurn=event.target.dataset.face;
+   if(event.animationName==='er-review-enter'&&event.target instanceof HTMLElement){
+    node.dataset.lastTurn=event.target.dataset.face;
+    node.dataset.lastAngle=getComputedStyle(event.target).getPropertyValue('--er-entry-angle').trim();
+   }
   });
  });
  await fillReview(page);
- await expect(cartilla).toHaveAttribute('data-last-turn','new');await page.getByRole('button',{name:'Registrar inspección',exact:true}).click();await expect(page.getByRole('alert')).toContainText('confirmar');expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(2);await expect(page.getByRole('textbox',{name:'Número del equipo',exact:true})).toHaveAttribute('readonly','');await page.getByRole('button',{name:'Reintentar inspección',exact:true}).click();await expect(page.getByRole('heading',{name:'Inspección registrada',exact:true})).toBeVisible();expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(2);expect(state.begins).toBe(2);
+ await expect(cartilla).toHaveAttribute('data-last-turn','new');await expect(cartilla).toHaveAttribute('data-last-angle','-88deg');await page.getByRole('button',{name:'Registrar inspección',exact:true}).click();await expect(page.getByRole('alert')).toContainText('confirmar');expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(2);await expect(page.getByRole('textbox',{name:'Número del equipo',exact:true})).toHaveAttribute('readonly','');await page.getByRole('button',{name:'Reintentar inspección',exact:true}).click();await expect(page.getByRole('heading',{name:'Inspección registrada',exact:true})).toBeVisible();expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(2);expect(state.begins).toBe(2);
  await expect(cartilla).toHaveAttribute('data-last-turn','card');
+ await expect(cartilla).toHaveAttribute('data-last-angle','88deg');
  await expect(page.getByRole('region',{name:'Ficha del equipo',exact:true})).toBeVisible();
 });
 test('una subida interrumpida conserva las fotos y un cambio de ficha exige preparar un envío nuevo',async({page,context})=>{
@@ -134,7 +138,9 @@ test('la ficha importada conserva la asignación ante una respuesta perdida y no
 });
 
 test('Administración consulta el antecedente H y edita años sin inventar fechas ni mezclar gerencias',async({page,context})=>{
- const state=await mockEmergency(context,true,true),{owner,user}=importedFixture(state);await page.setViewportSize({width:390,height:1000});await enterSafety(page,true,'hub');await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await loadEquipment(page,'LGC-100');
+ const state=await mockEmergency(context,true,true),{owner,user}=importedFixture(state);
+ Object.assign(state.equipment[0],{agent:'Pqs',capacity:'06 Kg'});
+ await page.setViewportSize({width:390,height:1000});await enterSafety(page,true,'hub');await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await loadEquipment(page,'LGC-100');
  await page.clock.setFixedTime(new Date('2026-12-11T16:00:00Z'));
  const history=page.getByRole('region',{name:'Historial mensual de inspecciones',exact:true});await expect(history.locator('details').first()).not.toHaveAttribute('open','');await history.locator('summary').first().click();
  await expect(history.locator('dt')).toHaveText(['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Setiembre','Octubre','Noviembre','Diciembre']);
@@ -148,8 +154,22 @@ test('Administración consulta el antecedente H y edita años sin inventar fecha
  const search=dialog.getByRole('searchbox',{name:'Buscar opciones',exact:true});await expect(search).not.toBeFocused();
  await search.fill('CHINO');await dialog.getByRole('option',{name:'CHINO',exact:true}).click();
  const agent=dialog.getByRole('combobox',{name:'Tipo / agente extintor',exact:true});
- await selectValue(agent,'CO2');await expect(agent).toHaveAttribute('aria-expanded','false');await expect(agent).toContainText('CO2');
- await selectValue(dialog.getByRole('combobox',{name:'Capacidad',exact:true}),'12 kg');
+ await expect(agent).toHaveAttribute('data-value','PQS');
+ await agent.click();
+ const agentMenu=dialog.getByRole('listbox');
+ await expect(agentMenu.getByRole('option')).toHaveText(['Sin información','PQS','CO₂','H₂O','Clase K']);
+ await expect(agentMenu.locator('.er-agent-emblem')).toHaveCount(4);
+ await expect(agentMenu.locator('.er-agent-emblem').first()).toHaveCSS('background-image',/extinguisher-agent-icons/);
+ await agentMenu.screenshot({path:test.info().outputPath('agentes-extintores-390.png')});
+ await agentMenu.getByRole('option',{name:'CO₂',exact:true}).click();
+ await expect(agent).toHaveAttribute('aria-expanded','false');await expect(agent).toContainText('CO₂');
+ const capacity=dialog.getByRole('combobox',{name:'Capacidad',exact:true});
+ await expect(capacity).toHaveAttribute('data-value','6 kg');
+ await capacity.click();
+ const capacityMenu=dialog.getByRole('listbox');
+ for(const name of ['2 kg','4 kg','5 kg','5 L','5 lb','6 kg'])await expect(capacityMenu.getByRole('option',{name,exact:true})).toHaveCount(1);
+ await expect(capacityMenu.getByRole('option')).toHaveCount(8);
+ await capacityMenu.getByRole('option',{name:'12 kg',exact:true}).click();
  await selectValue(dialog.getByRole('combobox',{name:'Año de fabricación',exact:true}),'2018');
  await selectValue(dialog.getByRole('combobox',{name:'Próxima prueba hidrostática (año)',exact:true}),'');
  await selectValue(dialog.getByRole('combobox',{name:'Área usuaria',exact:true}),user.areas[0].id);await dialog.getByRole('button',{name:'Guardar ficha',exact:true}).click();

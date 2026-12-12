@@ -158,7 +158,8 @@
 @media(max-width:500px){.er-required-photo-grid{grid-template-columns:minmax(0,1fr)}.er-photo-heading{min-height:0}.er-required-photo>p{min-height:0;margin-top:7px}.er-required-photo-preview{height:170px}}
 
 .er-review-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-.er-review-turn{position:relative;min-width:0}
+.er-review-turn{position:relative;min-width:0;--er-entry-angle:-88deg;--er-exit-angle:88deg}
+.er-review-turn[data-panel=card]{--er-entry-angle:88deg;--er-exit-angle:-88deg}
 .er-review-face{min-width:0;backface-visibility:hidden}
 .er-review-face[data-active=false]{display:none;position:absolute;inset:0 0 auto;visibility:hidden;pointer-events:none}
 .er-review-face .er-receipt{margin-bottom:16px}
@@ -167,14 +168,14 @@
  .er-review-turn[data-turning=true] .er-review-face[data-active=false]{display:block;animation:er-review-exit .18s ease-in both}
 }
 @keyframes er-review-enter{
- 0%,38%{opacity:0;transform:perspective(1400px) rotateY(-88deg)}
+ 0%,38%{opacity:0;transform:perspective(1400px) rotateY(var(--er-entry-angle))}
  72%{opacity:1}
  100%{opacity:1;transform:none}
 }
 @keyframes er-review-exit{
  0%{visibility:visible;opacity:1;transform:none}
  99%{visibility:visible}
- 100%{visibility:hidden;opacity:0;transform:perspective(1400px) rotateY(88deg)}
+ 100%{visibility:hidden;opacity:0;transform:perspective(1400px) rotateY(var(--er-exit-angle))}
 }
 
 .er-inspection-form .er-form-grid{align-items:end}
@@ -238,3 +239,18 @@
 .er-kind-selector .er-kind-icon svg{width:22px;height:22px;color:inherit}
 .er-photo-actions{display:grid;gap:7px}
 .er-photo-actions>.button:first-child{background:#eaf2e8}
+
+
+.er-workspace .er-facts-title .er-new-review{min-height:38px;padding:6px 10px;gap:6px;border-color:#dae5e5;border-radius:9px;background:#f4f8f8;color:var(--er-blue);font-size:12px;font-weight:650}
+.er-workspace .er-facts-title .er-new-review:hover:enabled{background:#e9f2f4;border-color:#afc6ce}
+.er-agent-select .location-select-option:has(.location-select-option-icon){
+ display:grid;grid-template-columns:minmax(32px,.9fr) minmax(0,1fr);gap:4px;min-height:64px;
+ padding:6px 9px;font-size:13px;font-weight:650;text-align:left;
+}
+.er-agent-select .location-select-option-icon{display:grid;place-items:center}
+.er-agent-emblem{display:block;width:44px;max-width:100%;aspect-ratio:1;background-image:url('./assets/extinguisher-agent-icons.webp');background-size:200% 200%;background-repeat:no-repeat}
+.er-agent-select .location-select-icon .er-agent-emblem{width:29px}
+.er-agent-emblem[data-agent=PQS]{background-position:left top}
+.er-agent-emblem[data-agent=CO2]{background-position:right top}
+.er-agent-emblem[data-agent=H2O]{background-position:left bottom}
+.er-agent-emblem[data-agent=K]{background-position:right bottom}

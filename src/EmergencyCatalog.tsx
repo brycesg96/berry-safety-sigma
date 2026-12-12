@@ -1,6 +1,6 @@
 import { DatePicker, MonthPicker } from './components/ui/apple-calendar-picker';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Cloud, Droplet, FireExtinguisher, Flame, LoaderCircle, Scale, Wind } from 'lucide-react';
+import { Check, FireExtinguisher, LoaderCircle, Scale } from 'lucide-react';
 import { Field, Modal } from './components';
 import { Select } from './Select';
 import { usePendingChanges } from './manual-save';
@@ -9,6 +9,7 @@ import { inspectionListToday } from './inspection-list-filters';
 import type { YoManagement } from './yo-seguro';
 import { emergencyCode, emergencyCodePrefixes, emergencyCatalogOptions, saveEmergencyEquipment } from './emergency-equipment';
 import { emergencyIdentifierKind } from './emergency-codes';
+import { emergencyAgentLabel, normalizeEmergencyAgent, normalizeEmergencyCapacity } from './emergency-catalog-values';
 import type { EmergencyCatalogOptions, EmergencyEquipment } from './emergency-equipment';
 
 const emptyOption={value:'',label:'Sin información'};
@@ -22,16 +23,15 @@ const yearOptions=(min:number,max:number,current:string,startAt?:number)=>{
  return [emptyOption,...years.map(value=>({value,label:value}))];
 };
 function agentIcon(value:string){
- if(/H2O|H₂O|AGUA|ESPUMA/i.test(value))return <Droplet size={24}/>;
- if(/CO2|CO₂|CARB[ÓO]N/i.test(value))return <Cloud size={24}/>;
- if(/PQS|POLVO/i.test(value))return <Wind size={24}/>;
- if(/CLASE K|ACETATO/i.test(value))return <Flame size={24}/>;
- return <FireExtinguisher size={24}/>;
+ const family=value.startsWith('PQS ')?'PQS':value;
+ return ['PQS','CO2','H2O','K'].includes(family)
+  ? <span className="er-agent-emblem" data-agent={family} aria-hidden="true"/>
+  : <FireExtinguisher size={24}/>;
 }
 
 export function EmergencyCatalog({equipment,code,catalog,onClose,onSaved,inventoryEnabled=false}:{equipment:EmergencyEquipment|null;code:string;catalog:YoManagement[];onClose:()=>void;onSaved:(equipment:EmergencyEquipment)=>void;inventoryEnabled?:boolean}){
  const id=useRef(equipment?.id||crypto.randomUUID());
- const initial=useRef({code:equipment?.code||emergencyCode(code),kind:'extinguisher',area_id:equipment?.area_id||'',location:equipment?.location||'',serial_number:equipment?.serial_number||'',brand:equipment?.brand||'',agent:equipment?.agent||'',capacity:equipment?.capacity||'',manufacture_year:equipment?.manufacture_year?.toString()||'',expiry_month:equipment?.expiry_month||'',last_hydro_date:equipment?.last_hydro_date||'',next_hydro_date:equipment?.next_hydro_date||'',enabled:equipment?.enabled??true,...(inventoryEnabled?{owner_management_id:equipment?.owner_management_id||'',last_hydro_year:equipment?.last_hydro_date?.slice(0,4)||equipment?.last_hydro_year?.toString()||'',next_hydro_year:equipment?.next_hydro_date?.slice(0,4)||equipment?.next_hydro_year?.toString()||''}:{})});
+ const initial=useRef({code:equipment?.code||emergencyCode(code),kind:'extinguisher',area_id:equipment?.area_id||'',location:equipment?.location||'',serial_number:equipment?.serial_number||'',brand:equipment?.brand||'',agent:normalizeEmergencyAgent(equipment?.agent||''),capacity:normalizeEmergencyCapacity(equipment?.capacity||''),manufacture_year:equipment?.manufacture_year?.toString()||'',expiry_month:equipment?.expiry_month||'',last_hydro_date:equipment?.last_hydro_date||'',next_hydro_date:equipment?.next_hydro_date||'',enabled:equipment?.enabled??true,...(inventoryEnabled?{owner_management_id:equipment?.owner_management_id||'',last_hydro_year:equipment?.last_hydro_date?.slice(0,4)||equipment?.last_hydro_year?.toString()||'',next_hydro_year:equipment?.next_hydro_date?.slice(0,4)||equipment?.next_hydro_year?.toString()||''}:{})});
  const [identifierKind,setIdentifierKind]=useState<'code'|'plate'>(equipment?emergencyIdentifierKind(equipment):'code'),[identifierReady,setIdentifierReady]=useState(false),[identifierLoading,setIdentifierLoading]=useState(true);
  useEffect(()=>{let live=true;void emergencyCodePrefixes('extinguisher').then(result=>{if(live)setIdentifierReady(!!result?.enhanced);}).catch(()=>{}).finally(()=>{if(live)setIdentifierLoading(false);});return()=>{live=false;};},[]);
  const [values,setValues]=useState(initial.current),[busy,setBusy]=useState(false),[error,setError]=useState('');const flight=useRef(false);
@@ -48,8 +48,14 @@ export function EmergencyCatalog({equipment,code,catalog,onClose,onSaved,invento
  const currentYear=Number(inspectionListToday().slice(0,4));
  const catalogOptions=(key:keyof EmergencyCatalogOptions)=>{
   const available=choices?.[key]||[];
-  const options=values[key]&&!available.includes(values[key])?[values[key],...available]:available;
-  return [emptyOption,...options.map(value=>({value,label:value,icon:key==='agent'?agentIcon(value):key==='capacity'?<Scale size={24}/>:undefined}))];
+  const normalize=key==='agent'?normalizeEmergencyAgent:key==='capacity'?normalizeEmergencyCapacity:(value:string)=>value;
+  const entries=available.includes(values[key])?available:[values[key],...available];
+  const options=[...new Set(entries.map(normalize).filter(Boolean))];
+  if(key==='capacity')options.sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
+  return [emptyOption,...options.map(value=>({
+   value,label:key==='agent'?emergencyAgentLabel(value):value,
+   icon:key==='agent'?agentIcon(value):key==='capacity'?<Scale size={24}/>:undefined,
+  }))];
  };
  const hydroYear=(key:'last_hydro_year'|'next_hydro_year',value:string)=>{
   const dateKey=key==='last_hydro_year'?'last_hydro_date':'next_hydro_date';
@@ -66,7 +72,7 @@ export function EmergencyCatalog({equipment,code,catalog,onClose,onSaved,invento
    <div className="er-form-grid">
     <Field label="N° de serie">{props=><input {...props} maxLength={160} readOnly={busy} value={values.serial_number} onChange={event=>update('serial_number',event.target.value)}/>}</Field>
     <Field label="Marca">{props=><Select {...props} searchable disabled={busy||!choices} value={values.brand} onChange={value=>update('brand',value)} options={catalogOptions('brand')} placeholder={values.brand||'Sin información'}/>}</Field>
-    <Field label="Tipo / agente extintor">{props=><Select {...props} tiles disabled={busy||!choices} value={values.agent} onChange={value=>update('agent',value)} options={catalogOptions('agent')} placeholder={values.agent||'Sin información'}/>}</Field>
+    <Field label="Tipo / agente extintor">{props=><Select {...props} tiles className="er-agent-select" disabled={busy||!choices} value={values.agent} onChange={value=>update('agent',value)} options={catalogOptions('agent')} placeholder={emergencyAgentLabel(values.agent)||'Sin información'}/>}</Field>
     <Field label="Capacidad">{props=><Select {...props} tiles disabled={busy||!choices} value={values.capacity} onChange={value=>update('capacity',value)} options={catalogOptions('capacity')} placeholder={values.capacity||'Sin información'}/>}</Field>
     {choicesError&&<div className="notice er-catalog-options-error"><p>No pudimos cargar las marcas, tipos y capacidades del inventario.</p><button type="button" className="text-button" onClick={()=>setChoicesRetry(value=>value+1)}>Reintentar opciones</button></div>}
     <Field label="Año de fabricación">{props=><Select {...props} tiles disabled={busy} value={values.manufacture_year} options={yearOptions(1900,currentYear,values.manufacture_year)} onChange={value=>update('manufacture_year',value)}/>}</Field>
