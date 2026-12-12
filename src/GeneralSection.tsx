@@ -7,7 +7,7 @@ import { Select } from './Select';
 import { INSPECTION_LOCATIONS, inspectionLocationLabel, locationDisplayText } from './inspection-location';
 import { LocationSelect } from './LocationSelect';
 import { installationsReadyForZone, locationNodeActive, refreshLocationCatalog, useLocationCatalog } from './location-catalog';
-import { useContext, useId } from 'react';
+import { useContext, useId, useState } from 'react';
 import { Building2, ChevronDown, ClipboardList, MapPin, Plus, Target, Trash2, UsersRound } from 'lucide-react';
 import { Field, SectionTitle } from './components';
 import { AdditionalInspectors } from './PerformersSection';
@@ -27,7 +27,8 @@ export function EmployerDetails() {
 export function GeneralSection({ draft, errors, patch }: { draft: Inspection; errors: Record<string, string>; patch: <K extends keyof Inspection>(key: K, value: Inspection[K]) => void }) {
   const catalogState = useOrganizationCatalog();
   const locations = useLocationCatalog();
-  const periodId = useId(), locationSummaryId = useId(), inspectionTypeId = useId();
+  const periodId = useId(), locationSummaryId = useId(), inspectionTypeId = useId(), employerDetailsId = useId();
+  const [employerExpanded, setEmployerExpanded] = useState(false);
   const directory = useContext(AccountDirectory);
   const inspector = (directory || readAccounts()).find(person => person.id === draft.ownerId);
   const inspectorDetails = organizationDetails(inspector || {});
@@ -45,10 +46,17 @@ export function GeneralSection({ draft, errors, patch }: { draft: Inspection; er
   const locationAvailable = !locations.loading && !locations.error && locations.mode !== 'legacy';
   const field = (key: 'area' | 'date' | 'inspector' | 'otherType', label: string, placeholder: string, type = 'text') => <Field label={label} required error={errors[key]} hint={key === 'inspector' ? inspectorDetails || 'Área y cargo por completar.' : undefined}>{props => key === 'date' ? <DatePicker {...props} value={draft.date} onChange={date => patch('date', date)}/> : <input {...props} value={draft[key]} type={type} maxLength={250} placeholder={placeholder} readOnly={key === 'inspector'} onChange={e => patch(key, e.target.value)} />}</Field>;
   return <div className="form-body"><p className="form-guidance">Los campos con * son obligatorios</p>
-    <details className="employer-disclosure">
-      <summary><span className="section-icon"><Building2 size={19}/></span><span>DATOS DEL EMPLEADOR</span><ChevronDown className="disclosure-chevron" size={18}/></summary>
-      <EmployerDetails />
-    </details>
+    <div className="employer-disclosure">
+      <button type="button" className="employer-disclosure-toggle" aria-expanded={employerExpanded} aria-controls={employerDetailsId}
+        onClick={() => setEmployerExpanded(expanded => !expanded)}>
+        <span className="section-icon"><Building2 size={19} aria-hidden="true"/></span>
+        <span>DATOS DEL EMPLEADOR</span>
+        <ChevronDown className="disclosure-chevron" size={18} aria-hidden="true"/>
+      </button>
+      <div id={employerDetailsId} className="employer-disclosure-panel" data-expanded={employerExpanded} inert={!employerExpanded} aria-hidden={!employerExpanded || undefined}>
+        <div className="employer-disclosure-clip"><EmployerDetails/></div>
+      </div>
+    </div>
     <div className="section-divider" />
     <SectionTitle icon={<ClipboardList size={19} />} title="Datos de la inspección" subtitle="Completa la información de este registro." />
     {currentLocation && managedLocations && <>

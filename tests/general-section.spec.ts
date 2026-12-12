@@ -6,9 +6,10 @@ import { mockDirectory, people } from './directory-fixture';
 
 test('empleador fijo, tres tipos, Otro con detalle y máximo 560', async ({ page }) => {
   await mockDirectory(page); await page.goto('./');
-  const disclosure = page.locator('.employer-disclosure');
-  await expect(disclosure).not.toHaveAttribute('open', '');
-  await disclosure.locator('summary').click();
+  const disclosure = page.getByRole('button', { name: /^Datos del empleador$/i });
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  await disclosure.click();
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
   const employer = page.getByRole('region', { name: 'Datos del empleador' });
   await expect(employer.locator('input,textarea,select,[contenteditable=true]')).toHaveCount(0);
   for (const text of ['HORTIFRUT PERÚ S.A.C.', '20602822533', '> 500', 'CIIU: 0125']) await expect(employer).toContainText(text);
@@ -47,6 +48,33 @@ test('empleador fijo, tres tipos, Otro con detalle y máximo 560', async ({ page
   await expect(page.locator('.responsibles').getByRole('textbox', { name: 'Correo electrónico', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continuar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'RESULTADO DE LA INSPECCIÓN' })).toBeVisible();
+});
+
+test('los datos del empleador se despliegan y recogen con una transición', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  const toggle = page.getByRole('button', { name: /^Datos del empleador$/i });
+  const panel = page.locator('.employer-disclosure-panel');
+  const employer = page.getByRole('region', { name: 'Datos del empleador', exact: true });
+  await expect(employer).toHaveCount(0);
+  await panel.evaluate(element => {
+    element.addEventListener('transitionrun', event => {
+      if (event.propertyName === 'grid-template-rows') element.dataset.animatedTo = element.dataset.expanded;
+    });
+  });
+  await toggle.press('Enter');
+  await expect(panel).toHaveAttribute('data-animated-to', 'true');
+  await expect(employer).toBeVisible();
+  await expect.poll(() => panel.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThan(80);
+  await toggle.press('Space');
+  await expect(panel).toHaveAttribute('data-animated-to', 'false');
+  await expect(employer).toHaveCount(0);
+  await expect.poll(() => panel.evaluate(element => element.getBoundingClientRect().height)).toBe(0);
+  await expect(toggle).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await toggle.press('Enter');
+  expect(await panel.evaluate(element => Number.parseFloat(getComputedStyle(element).transitionDuration))).toBeLessThan(0.01);
+  await expect(employer).toBeVisible();
 });
 
 test('selección por teclado, homónimos, correo automático y limpieza al cambiar el nombre', async ({ page }) => {
