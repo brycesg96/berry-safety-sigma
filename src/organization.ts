@@ -41,4 +41,4 @@ export function areaNomenclature(person: AreaIdentity, catalog: readonly Organiz
   return aliases && Object.hasOwn(aliases, person.area || '') ? aliases[person.area || ''].trim() : person.areaNomenclature?.trim() || '';
 }
 export const areaDisplayName = (person: AreaIdentity, catalog: readonly OrganizationEntry[] = ORGANIZATION_CATALOG) => areaNomenclature(person, catalog) || organizationLabel(person.area);
-export const organizationDetails = (person: AreaIdentity & { jobTitle?: string }) => [organizationLabel(person.management), areaDisplayName(person), organizationLabel(person.jobTitle)].filter(Boolean).join(' — ');
+export const organizationDetails = (person: AreaIdentity & { jobTitle?: string }, { includeManagement = true } = {}) => [includeManagement ? organizationLabel(person.management) : '', areaDisplayName(person), organizationLabel(person.jobTitle)].filter(Boolean).join(' — ');

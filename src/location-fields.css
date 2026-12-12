@@ -37,7 +37,6 @@
 .platform-select-footer button:last-child{font-weight:700}
 .platform-select-footer button:disabled{color:#a1ada2;cursor:default}
 .platform-select-empty{font-size:13px;color:#82937c;padding:10px 12px;margin:0}
-.inspection-time-control>.inspection-period-select{flex:0 0 120px;min-width:120px}
 .inspection-period-select .location-select-trigger{height:50px;min-height:50px}
 .inspection-period-select .location-select-value{white-space:nowrap;overflow-wrap:normal}
 .filter-select>.location-select{min-width:190px}
@@ -60,17 +59,6 @@
 .directory-person-skeleton:nth-child(3) .directory-skeleton-text>span:first-child{width:46%}
 @media(prefers-reduced-motion:no-preference){.directory-loading-rows{animation:directory-loading-pulse 1.1s ease-in-out infinite alternate}}
 @keyframes directory-loading-pulse{to{opacity:.45}}
-
-.field-grid.inspection-date-time-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;max-width:560px}
-.inspection-date-time-grid .field input{height:50px;min-height:50px;min-width:0}
-@media(max-width:600px){
- .field-grid.inspection-date-time-grid{gap:10px}
- .inspection-date-time-grid .inspection-period-select{flex-basis:84px;min-width:84px}
- .inspection-date-time-grid .inspection-period-select .location-select-trigger{padding:10px 8px;gap:5px;font-size:12px}
- .inspection-date-time-grid .inspection-period-select .location-select-chevron{width:14px}
- .inspection-date-time-grid .inspection-time-control{gap:6px}
-}
-@media(max-width:360px){.field-grid.inspection-date-time-grid{grid-template-columns:1fr;gap:0}}
 
 .field-grid.picker-without-email{grid-template-columns:minmax(0,1fr);gap:0}
 

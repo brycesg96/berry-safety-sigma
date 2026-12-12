@@ -33,7 +33,7 @@ test('la hora automática de Lima permanece editable y un borrador guardado cons
 
 test('ubicación en el ejemplo, AM/PM requerido y conservación en revisión, recarga y Excel', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-23T13:45:00Z'));await mockDirectory(page); await page.goto('./');
-  await expect(page.getByLabel('Área e instalación inspeccionada')).toContainText('Selecciona los datos de la inspección');
+  await expect(page.getByText('Selecciona los datos de la inspección', { exact: false })).toHaveCount(0);
   await expect(page.getByLabel('Hora de inspección')).toHaveValue('08:45');
   await expect(page.getByLabel('AM o PM')).toHaveAttribute('data-value', 'AM');await page.getByLabel('Hora de inspección').fill('');await selectValue(page.getByLabel('AM o PM'),'');
   await expect(page.getByRole('textbox', { name: 'Número de registro', exact: true })).toHaveValue(/^IH-\d{4}-001$/);
@@ -103,9 +103,23 @@ test('hora con separador automático permite escribir, borrar y pegar; AM/PM per
  for(const width of [1366,390,320]){
   await page.setViewportSize({width,height:900});await time.scrollIntoViewIfNeeded();const inputBox=(await time.boundingBox())!,periodBox=(await period.boundingBox())!;
   expect(Math.abs(inputBox.height-periodBox.height)).toBeLessThanOrEqual(2);
-  const dateBox=(await page.getByLabel('Fecha de inspección').boundingBox())!;
+  const date=page.getByLabel('Fecha de inspección'),dateBox=(await date.boundingBox())!;
   if(width>=390){expect(Math.abs(dateBox.y-inputBox.y)).toBeLessThanOrEqual(2);expect(dateBox.x+dateBox.width).toBeLessThan(inputBox.x);}
+  expect(await date.evaluate((input: HTMLInputElement) => {
+    const style = getComputedStyle(input), context = document.createElement('canvas').getContext('2d')!;
+    context.font = `${style.fontSize} ${style.fontFamily}`;
+    const available = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return available >= context.measureText('00/00/0000').width;
+  })).toBe(true);
   expect(await period.locator('.location-select-value').evaluate(element=>({fits:element.scrollWidth<=element.clientWidth,oneLine:element.getBoundingClientRect().height<=parseFloat(getComputedStyle(element).lineHeight)+1}))).toEqual({fits:true,oneLine:true});
+  await selectValue(period, 'PM'); await period.click();
+  const positions = await page.getByRole('listbox').getByRole('option').locator('span').evaluateAll(labels => labels.map(label => {
+    const span = label.getBoundingClientRect(), style = getComputedStyle(label);
+    return { left: span.left, oneLine: span.height <= parseFloat(style.lineHeight) + 1, fits: label.scrollWidth <= label.clientWidth };
+  }));
+  expect(positions).toHaveLength(3);
+  expect(positions.every(label => label.oneLine && label.fits && label.left === positions[0].left)).toBe(true);
+  await period.press('Escape');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.locator('.inspection-date-time-grid').screenshot({path:test.info().outputPath(`hora-${width}.png`)});
  }

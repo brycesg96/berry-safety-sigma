@@ -279,8 +279,6 @@
   .app-shell .form-card-heading h2 { font-size: 21px; }
   .app-shell .wizard-actions { padding-top: 14px; flex-wrap: wrap; }
   .app-shell .wizard-actions .next-button { margin-left: auto; }
-  .app-shell .planning-options { flex-wrap: wrap; }
-  .app-shell .planning-options label { flex: 1 1 75px; min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.app-shell, .cloud-account-page) :is(.button, .sidebar-nav button, .received-filters button, .inspection-stat) { transition: none; }

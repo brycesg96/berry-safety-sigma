@@ -41,18 +41,20 @@ for (const width of [1366, 390]) test(`área con gerencia automática, perfiles 
   await expect(page.getByRole('option', { name: `${organizationLabel('Área de prueba B1')} · ${organizationLabel('Gerencia de prueba B')}`, exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await selectValue(area, JSON.stringify(['Gerencia de prueba A', 'Área de prueba A2']));
-  await expect(page.getByText(`Gerencia: ${organizationLabel('Gerencia de prueba A')}`, {exact:true})).toBeVisible();
+  const management = page.locator('.inspection-area-field > .field-hint');
+  await expect(management).toHaveText(organizationLabel('Gerencia de prueba A'));
   await selectValue(area, JSON.stringify(['Gerencia de prueba B', 'Área de prueba B1']));
-  await expect(page.getByText(`Gerencia: ${organizationLabel('Gerencia de prueba B')}`, {exact:true})).toBeVisible();
+  await expect(management).toHaveText(organizationLabel('Gerencia de prueba B'));
   await expect(page.locator('.inspection-area-prefix')).toContainText(`Armonía II – ${organizationLabel('Área de prueba B1')}`);
   await expect(page.locator('.inspection-area-prefix')).not.toContainText('Fundo');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click(); await expect(page.getByText('Guardado en este navegador', { exact: true })).toBeAttached(); await page.reload();
-  await expect(page.getByText(`Gerencia: ${organizationLabel('Gerencia de prueba B')}`, {exact:true})).toBeVisible(); await expect(area).toHaveText(organizationLabel('Área de prueba B1'));
+  await expect(management).toHaveText(organizationLabel('Gerencia de prueba B')); await expect(area).toHaveText(organizationLabel('Área de prueba B1'));
   await openWorkspaceProfile(page); const dialog = page.getByRole('dialog', { name: 'Mi perfil', exact: true });
   await selectValue(dialog.getByRole('combobox', { name: 'Gerencia', exact: true }), 'Gerencia de prueba A'); await selectValue(dialog.getByRole('combobox', { name: 'Área', exact: true }), 'Área de prueba A1');
   await selectValue(dialog.getByRole('combobox', { name: 'Puesto', exact: true }), 'Puesto de prueba A1');
   await dialog.getByRole('button', { name: 'Guardar perfil', exact: true }).click();
-  await expect(page.getByText(organizationLabel('Gerencia de prueba A — Área de prueba A1'), { exact: false }).first()).toBeVisible(); await expect(area).toHaveText(organizationLabel('Área de prueba B1'));
+  await expect(page.locator('.primary-inspector-field .field-hint')).toHaveText(organizationLabel('Área de prueba A1 — Puesto de prueba A1'));
+  await expect(area).toHaveText(organizationLabel('Área de prueba B1'));
   await page.getByRole('button', { name: 'Cerrar aviso', exact: true }).click();
   const file = await page.evaluate(async () => {
     const { loadInspections } = await import('/src/model.ts'); const { readAccounts } = await import('/src/accounts.ts'); const { buildExcel } = await import('/src/export.ts');

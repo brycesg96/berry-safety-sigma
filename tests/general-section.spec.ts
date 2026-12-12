@@ -89,8 +89,7 @@ test('selección por teclado, homónimos, correo automático y limpieza al cambi
   await expect(page.getByText('Guardado en este navegador', { exact: true })).toBeAttached();
   expect(await page.evaluate(async () => { const { loadInspections } = await import('/src/model.ts'); return (await loadInspections()).find(item => item.ownerId === 'demo-admin')?.responsibles[0].email; })).toBe('otra.ana@example.com');
   await expect(input).toHaveValue('Ana Torres');
-  await input.fill('José'); await expect(details).not.toContainText('@');
-  await expect(details).toHaveText('Busca por nombre o correo y selecciona una persona.');
+  await input.fill('José'); await expect(details).toHaveCount(0);
   await expect(input).toHaveAttribute('aria-expanded', 'true');
 });
 
