@@ -1,7 +1,7 @@
 import { splitEmergencyCode } from '../src/emergency-codes';
 import {test,expect} from './test-fixture';
 import type {Page} from '@playwright/test';
-import {mockEmergency,openPublicReview,equipment} from './emergency-fixture';
+import {chooseEmergencyKind,mockEmergency,openPublicReview,equipment} from './emergency-fixture';
 import {enterSafety,safetyArea,safetyActor} from './safety-fixture';
 import {selectValue} from './select-fixture';
 import {expectAccessible} from './accessibility-fixture';
@@ -47,10 +47,40 @@ test('una subida interrumpida conserva las fotos y un cambio de ficha exige prep
 });
 test('no confunde respuestas de códigos distintos y protege los datos al cambiar de equipo',async({page,context})=>{
  const state=await mockEmergency(context);state.equipment.push(equipment({id:'ed000000-0000-4000-8000-000000000002',code:'EXT-002',serial_number:'SEGUNDO'}));state.delays.set('EXT-001',1100);await openPublicReview(page);const search=page.getByRole('textbox',{name:'Número del equipo',exact:true});await selectValue(page.getByRole('combobox',{name:/^Prefijo(?: o placa)? del equipo$/}),'EXT');await search.fill('001');await expect.poll(()=>state.requests.some(request=>request.body?.p_code==='EXT-001')).toBe(true);await search.fill('002');await expect(page.getByRole('region',{name:'Ficha del equipo'})).toContainText('SEGUNDO');await expect.poll(()=>state.settled).toBe(2);await expect(page.getByRole('region',{name:'Ficha del equipo'})).toContainText('EXT-002');
- await newReview(page);await page.getByRole('textbox',{name:'Nombres y apellidos',exact:true}).fill('Ana');await page.getByRole('button',{name:'Lavaojos',exact:true}).click();await expect(page.getByRole('dialog',{name:'Tienes una inspección en curso',exact:true})).toBeVisible();await page.getByRole('button',{name:'Seguir revisando',exact:true}).click();await expect(page.getByRole('textbox',{name:'Nombres y apellidos',exact:true})).toHaveValue('Ana');await page.getByRole('button',{name:'Cambiar equipo',exact:true}).click();await page.getByRole('button',{name:'Descartar y continuar',exact:true}).click();await expect(search).toHaveValue('');
+ await newReview(page);await page.getByRole('textbox',{name:'Nombres y apellidos',exact:true}).fill('Ana');await chooseEmergencyKind(page,'eyewash');await expect(page.getByRole('dialog',{name:'Tienes una inspección en curso',exact:true})).toBeVisible();await page.getByRole('button',{name:'Seguir revisando',exact:true}).click();await expect(page.getByRole('textbox',{name:'Nombres y apellidos',exact:true})).toHaveValue('Ana');await page.getByRole('button',{name:'Cambiar equipo',exact:true}).click();await page.getByRole('button',{name:'Descartar y continuar',exact:true}).click();await expect(search).toHaveValue('');
 });
-test('lavaojos y duchas tienen su acceso identificado sin formularios ni inspecciones inventadas',async({page,context})=>{
- const state=await mockEmergency(context);await openPublicReview(page);for(const name of ['Lavaojos','Duchas lavaojos']){await page.getByRole('button',{name,exact:true}).click();await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();await expect(page.getByText('Formato pendiente',{exact:true})).toHaveCount(3);await expect(page.getByRole('textbox',{name:'Número del equipo',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Registrar inspección',exact:true})).toHaveCount(0);}expect(state.begins).toBe(0);await expectAccessible(page);
+test('el selector empieza contraído y distingue los formatos pendientes',async({page,context})=>{
+ const state=await mockEmergency(context);
+ await openPublicReview(page);
+ const control=page.getByRole('combobox',{name:/^Equipo a inspeccionar/});
+ await expect(control).toHaveAttribute('aria-expanded','false');await expect(control).toContainText('Extintores');
+ await expect(page.getByText('Registra tu revisión',{exact:true})).toHaveCount(0);
+ const menu=page.locator('.er-kind-selector .location-select-reveal');
+ await control.press('Enter');await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(2);
+ await expect.poll(async()=>(await menu.boundingBox())?.height).toBeGreaterThan(90);
+ await control.press('Escape');await expect(control).toHaveAttribute('aria-expanded','false');
+ await expect.poll(async()=>(await menu.boundingBox())?.height).toBe(0);
+ for(const [kind,name] of [['eyewash','Lavaojos'],['shower','Duchas lavaojos']] as const){
+  await chooseEmergencyKind(page,kind);
+  await expect(control).toHaveAttribute('aria-expanded','false');await expect(control).toContainText(name);
+  await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'Número del equipo',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Registrar inspección',exact:true})).toHaveCount(0);
+ }
+ await chooseEmergencyKind(page,'extinguisher');
+ await expect(control).toContainText('Extintores');await expect(control).toHaveAttribute('aria-expanded','false');
+ expect(state.begins).toBe(0);await expectAccessible(page);
+});
+test('solo la cuenta recuerda el tipo seleccionado al volver a Yo Reviso',async({page,context})=>{
+ await mockEmergency(context);
+ await enterSafety(page,false,'hub');
+ const entry=page.getByRole('button',{name:/¡Yo Reviso!/});
+ await entry.click();await chooseEmergencyKind(page,'eyewash');
+ const control=page.getByRole('combobox',{name:/^Equipo a inspeccionar/});
+ await page.getByRole('button',{name:'Volver a Yo Seguro',exact:true}).click();await entry.click();
+ await expect(control).toContainText('Lavaojos');await expect(control).toHaveAttribute('aria-expanded','false');
+ await openPublicReview(page);
+ await expect(control).toContainText('Extintores');await expect(control).toHaveAttribute('aria-expanded','false');
 });
 test('Administración registra la ficha real y una cuenta revisa evidencias enviadas sin cuenta',async({page,context})=>{
  const state=await mockEmergency(context,true);state.equipment=[];await enterSafety(page,true,'hub');await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await expect(page.getByRole('button',{name:'Registrar equipo',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Registrar equipo',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Registrar extintor',exact:true});await dialog.getByRole('textbox',{name:'Código',exact:true}).fill('EXT-100');await selectValue(dialog.getByRole('combobox',{name:'Área del equipo',exact:true}),safetyArea);await dialog.getByRole('textbox',{name:'Ubicación (edificio, piso o área)',exact:true}).fill('Taller principal · Piso 1');await dialog.getByRole('textbox',{name:'N° de serie',exact:true}).fill('REAL-100');await dialog.getByRole('button',{name:'Guardar ficha',exact:true}).click();await expect(page.getByRole('region',{name:'Ficha del equipo'})).toContainText('REAL-100');
@@ -151,11 +181,20 @@ test('la consulta inicial trae resúmenes y carga antecedentes, ficha completa e
 test('requiere ambas vistas, bloquea al quitar una y conserva cada foto al reemplazar o rechazar un archivo',async({page,context})=>{
  const state=await mockEmergency(context);await page.setViewportSize({width:390,height:1000});await openPublicReview(page);await loadEquipment(page);await fillReview(page,'Ana Trabajadora',false);
  const submit=page.getByRole('button',{name:'Registrar inspección',exact:true}),complete=page.getByLabel('Foto del extintor completo',{exact:true}),card=page.getByLabel('Foto de la cartilla del extintor',{exact:true});
+ await expect(page.getByText('El envío se confirma al registrar todos sus archivos.',{exact:true})).toHaveCount(0);
+ const capture=async(label:string,name:string)=>{
+  const [chooser]=await Promise.all([
+   page.waitForEvent('filechooser'),
+   page.getByRole('button',{name:label,exact:true}).click(),
+  ]);
+  expect(await chooser.element().getAttribute('capture')).toBe('environment');
+  await chooser.setFiles({...png,name});
+ };
  await expect(submit).toBeDisabled();
  await page.locator('.er-inspection-form').dispatchEvent('submit');expect(state.begins).toBe(0);
- await complete.setInputFiles(png);await expect(page.getByAltText('Foto del extintor completo',{exact:true})).toBeVisible();await expect(submit).toBeDisabled();
+ await capture('Tomar foto del extintor completo','extintor.png');await expect(page.getByAltText('Foto del extintor completo',{exact:true})).toBeVisible();await expect(submit).toBeDisabled();
  await complete.setInputFiles({...png,name:'otra-vista.png'});await expect(page.locator('.er-required-photo-preview img')).toHaveCount(1);await expect(submit).toBeDisabled();
- await card.setInputFiles({...png,name:'cartilla.png'});await expect(submit).toBeEnabled();
+ await capture('Tomar foto de la cartilla del extintor','cartilla.png');await expect(submit).toBeEnabled();
  await page.getByRole('button',{name:'Quitar foto del extintor completo',exact:true}).click();await expect(submit).toBeDisabled();await expect(page.getByAltText('Foto de la cartilla del extintor',{exact:true})).toBeVisible();
  await complete.setInputFiles(png);await expect(submit).toBeEnabled();
  await card.setInputFiles({name:'invalida.png',mimeType:'image/png',buffer:Buffer.from('No es una imagen')});await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByAltText('Foto de la cartilla del extintor',{exact:true})).toBeVisible();await expect(submit).toBeEnabled();

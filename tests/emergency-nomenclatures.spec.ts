@@ -1,6 +1,6 @@
 import {test,expect} from './test-fixture';
 import type {BrowserContext,Page} from '@playwright/test';
-import {mockEmergency,equipment,openPublicReview} from './emergency-fixture';
+import {chooseEmergencyKind,mockEmergency,equipment,openPublicReview} from './emergency-fixture';
 import {enterSafety,safetyActor} from './safety-fixture';
 import {selectValue} from './select-fixture';
 import {expectAccessible} from './accessibility-fixture';
@@ -46,7 +46,7 @@ test('un conflicto mantiene el formulario y no anuncia un cambio exitoso',async(
 });
 test('visitantes conservan la selección dentro del apartado y vuelven a HPF al salir',async({page,context})=>{
  const {managed}=await prepare(context);await page.setViewportSize({width:390,height:844});await openPublicReview(page);await expect(picker(page)).toHaveAttribute('data-value','HPF');await expect(number(page)).toHaveValue('');expect((await picker(page).boundingBox())!.height).toBeLessThanOrEqual(56);
- await selectValue(picker(page),'HPT');await number(page).fill('05');await page.getByRole('button',{name:'Lavaojos',exact:true}).click();await page.getByRole('button',{name:'Extintores',exact:true}).click();await expect(picker(page)).toHaveAttribute('data-value','HPT');await expect(number(page)).toHaveValue('');await page.getByRole('button',{name:'Volver a Yo Seguro',exact:true}).click();await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await expect(picker(page)).toHaveAttribute('data-value','HPF');expect(managed.gets).toBe(0);expect(managed.saves).toHaveLength(0);expect(await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('berry-emergency-selection')))).toHaveLength(0);
+ await selectValue(picker(page),'HPT');await number(page).fill('05');await chooseEmergencyKind(page,'eyewash');await chooseEmergencyKind(page,'extinguisher');await expect(picker(page)).toHaveAttribute('data-value','HPT');await expect(number(page)).toHaveValue('');await page.getByRole('button',{name:'Volver a Yo Seguro',exact:true}).click();await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await expect(picker(page)).toHaveAttribute('data-value','HPF');expect(managed.gets).toBe(0);expect(managed.saves).toHaveLength(0);expect(await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('berry-emergency-selection')))).toHaveLength(0);
 });
 test('cuentas recuerdan solo la sigla y después una placa, también en otro navegador',async({page,context,browser})=>{
  const {managed}=await prepare(context);await enterSafety(page,false,'hub');await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await selectValue(picker(page),'HPT');await number(page).fill('05');await expect.poll(()=>managed.saves.length).toBe(1);expect(managed.saves[0]).toMatchObject({p_actor:safetyActor,p_value:'HPT',p_is_plate:false});

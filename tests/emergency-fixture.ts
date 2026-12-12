@@ -1,3 +1,4 @@
+import { selectValue } from './select-fixture';
 import { splitEmergencyCode, emergencyIdentifierKind } from '../src/emergency-codes';
 import type { BrowserContext, Page } from '@playwright/test';
 import {mockSafety,safetyActor,safetyArea,safetyManagement} from './safety-fixture';
@@ -57,3 +58,7 @@ export async function mockEmergency(context:BrowserContext,admin=false,inventory
  return state;
 }
 export async function openPublicReview(page:Page){await page.goto('./?acceso=sin-cuenta');await page.getByRole('button',{name:/¡Yo Reviso!/}).click();await page.getByRole('heading',{name:'¡Yo Reviso!',exact:true}).waitFor();await page.getByRole('combobox',{name:/^Prefijo(?: o placa)? del equipo$/}).waitFor();}
+
+export async function chooseEmergencyKind(page:Page,kind:EmergencyEquipment['kind']) {
+ await selectValue(page.getByRole('combobox',{name:/^Equipo a inspeccionar/}),kind);
+}

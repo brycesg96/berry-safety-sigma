@@ -5,7 +5,7 @@ import './location-fields.css';
 
 export type SelectOption = { value: string; label: string; description?: string; icon?: ReactNode; group?: string; searchResult?: boolean; searchOnly?: boolean; searchText?: string };
 type Common = {
-  id?: string; options: readonly SelectOption[]; placeholder?: string; disabled?: boolean; icon?: ReactNode; compact?: boolean; tiles?: boolean; showDescription?: boolean;
+  id?: string; options: readonly SelectOption[]; placeholder?: string; disabled?: boolean; icon?: ReactNode; compact?: boolean; tiles?: boolean; inline?: boolean; showDescription?: boolean;
   searchable?: boolean; searchLabel?: string; onSearchChange?: (query:string)=>void; loading?:boolean; emptyMessage?:string; className?: string; 'aria-label'?: string;
   'aria-invalid'?: boolean; 'aria-required'?: boolean; 'aria-describedby'?: string;
 };
@@ -21,11 +21,12 @@ export function Select(props: Props) {
   const [open, setOpen] = useState(false), [active, setActive] = useState(0), [query, setQuery] = useState('');
   const [placement, setPlacement] = useState({ above: false, height: 280 });
   const typed = useRef({ text: '', at: 0 });
-  const choices = props.options.filter(option => option.searchResult ? !!normalize(query) : (!option.searchOnly || !!normalize(query)) && normalize(`${option.label} ${option.description || ''} ${option.group || ''} ${option.searchText || ''}`).includes(normalize(query)));
+  const options = props.inline ? props.options.filter(option => !values.includes(option.value)) : props.options;
+  const choices = options.filter(option => option.searchResult ? !!normalize(query) : (!option.searchOnly || !!normalize(query)) && normalize(`${option.label} ${option.description || ''} ${option.group || ''} ${option.searchText || ''}`).includes(normalize(query)));
   const selected = props.options.filter(option => values.includes(option.value));
   const selectionLabels = values.filter(Boolean).map(value => props.options.find(option => option.value === value)?.label || value);
   const selectedIndex = Math.max(0, choices.findIndex(option => values.includes(option.value)));
-  const blocked = props.disabled || (!props.options.length && !selectionLabels.length && !props.onSearchChange);
+  const blocked = props.disabled || (props.inline && !options.length) || (!props.options.length && !selectionLabels.length && !props.onSearchChange);
   const close = () => {
     if (open && props.tiles && !matchMedia('(prefers-reduced-motion: reduce)').matches) setClosing(true);
     setOpen(false); setQuery(''); props.onSearchChange?.('');
@@ -39,7 +40,7 @@ export function Select(props: Props) {
   };
   useEffect(() => { if (props.disabled) close(); }, [props.disabled]);
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || props.inline) return;
     const position = () => {
       const rect = root.current!.getBoundingClientRect(), viewport = window.visualViewport;
       const top = viewport?.offsetTop || 0, bottom = top + (viewport?.height || innerHeight);
@@ -51,7 +52,7 @@ export function Select(props: Props) {
     };
     position(); window.addEventListener('resize', position); window.visualViewport?.addEventListener('resize', position);
     return () => { window.removeEventListener('resize', position); window.visualViewport?.removeEventListener('resize', position); };
-  }, [open, choices.length, props.compact, props.tiles]);
+  }, [open, choices.length, props.compact, props.tiles, props.inline]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) close(); };
@@ -69,7 +70,7 @@ export function Select(props: Props) {
   }, [open, active, listId, placement.height]);
   function keydown(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close(); trigger.current?.focus(); return; }
-    if (event.key === 'Tab') { if (open && !props.multiple && !props.searchable && !props.compact) choose(active); return; }
+    if (event.key === 'Tab') { if (open && !props.inline && !props.multiple && !props.searchable && !props.compact) choose(active); return; }
     const arrows = props.tiles ? ['ArrowLeft', 'ArrowRight'] : [];
     if ([...arrows, 'ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(event.key) && !(event.currentTarget === input.current && [' ', 'Home', 'End'].includes(event.key))) {
       event.preventDefault();
@@ -90,19 +91,20 @@ export function Select(props: Props) {
     }
   }
   const label = props.multiple ? selectionLabels.length > 1 ? `${selectionLabels.length} seleccionados` : selectionLabels[0] || props.placeholder : selected[0]?.label || props.placeholder;
-  const icon = props.icon || (props.tiles ? selected[0]?.icon : undefined);
-  return <div className={`location-select${props.compact ? ' location-select-compact' : ''}${props.tiles ? ' location-select-tiles' : ''} ${props.className || ''}`} ref={root} onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close(); trigger.current?.focus(); } }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}>
-    <button id={id} ref={trigger} type="button" role="combobox" className={`location-select-trigger ${values.some(Boolean) ? 'has-value' : ''}`} disabled={blocked} data-value={props.multiple ? JSON.stringify(props.value) : props.value} aria-label={props['aria-label']} aria-invalid={props['aria-invalid']} aria-required={props['aria-required']} aria-describedby={[props['aria-describedby'], props.multiple ? summaryId : ''].filter(Boolean).join(' ') || undefined} aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? listId : undefined} aria-activedescendant={open && choices.length ? `${listId}-${active}` : undefined} onClick={() => open ? close() : show()} onKeyDown={keydown}>
-      {icon && <span className="location-select-icon" aria-hidden="true">{icon}</span>}<span className="location-select-value">{label}{props.showDescription && selected[0]?.description && <small>{selected[0].description}</small>}</span><ChevronDown size={17} className="location-select-chevron" aria-hidden="true"/>
-    </button>
-    {props.multiple && <span id={summaryId} className="sr-only">{selectionLabels.join(', ') || props.placeholder}</span>}
-    {(open || closing) && <div inert={!open} data-closing={!open} onAnimationEnd={event => { if (event.target === event.currentTarget && !open) setClosing(false); }} className={`location-select-menu platform-select-menu ${placement.above ? 'opens-above' : ''}`} style={{ maxHeight: placement.height }}>
+  const icon = props.icon || (props.tiles || props.inline ? selected[0]?.icon : undefined);
+  const menu = <div inert={!open} aria-hidden={!open||undefined} data-closing={!open} onAnimationEnd={event => { if (event.target === event.currentTarget && !open) setClosing(false); }} className={`location-select-menu platform-select-menu ${placement.above ? 'opens-above' : ''}`} style={props.inline ? undefined : { maxHeight: placement.height }}>
       {props.searchable && <label className="platform-select-search"><Search size={16} aria-hidden="true"/><input ref={input} type="search" aria-label={props.searchLabel || 'Buscar opciones'} placeholder="Buscar…" value={query} autoComplete="off" aria-controls={listId} aria-activedescendant={choices.length ? `${listId}-${active}` : undefined} onChange={event => { setQuery(event.target.value); setActive(0); props.onSearchChange?.(event.target.value); }} onKeyDown={keydown}/></label>}
       <div id={listId} role="listbox" aria-labelledby={id} aria-multiselectable={props.multiple || undefined} className="platform-select-options">
         {choices.map((option, index) => <Fragment key={option.value}>{option.group && option.group !== choices[index-1]?.group && <div className="platform-select-group-heading" role="presentation" aria-hidden="true">{option.group}</div>}<button type="button" role="option" tabIndex={-1} aria-label={option.group ? `${option.label} · ${option.group}` : undefined} data-value={option.value} id={`${listId}-${index}`} aria-selected={values.includes(option.value)} className={`location-select-option ${index === active ? 'is-active' : ''} ${!option.value ? 'is-placeholder' : ''}`} onMouseEnter={() => setActive(index)} onPointerDown={event => { if (event.pointerType === 'mouse') event.preventDefault(); }} onClick={() => choose(index)}>{option.icon && <span className="location-select-option-icon" aria-hidden="true">{option.icon}</span>}<span>{option.label}{option.description && <small>{option.description}</small>}</span>{values.includes(option.value) && option.value && <Check size={16} aria-hidden="true"/>}</button></Fragment>)}
       </div>
       {!choices.length && <p className="platform-select-empty" role="status">{props.loading?'Buscando…':props.emptyMessage||'Sin resultados para esta búsqueda.'}</p>}
       {props.multiple && <div className="platform-select-footer"><button type="button" disabled={!props.value.length} onClick={() => { trigger.current?.focus({ preventScroll: true }); props.onChange([]); setQuery(''); }}>Limpiar selección</button><button type="button" onClick={() => { close(); trigger.current?.focus(); }}>Listo</button></div>}
-    </div>}
+    </div>;
+  return <div className={`location-select${props.compact ? ' location-select-compact' : ''}${props.tiles ? ' location-select-tiles' : ''} ${props.className || ''}`} ref={root} onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close(); trigger.current?.focus(); } }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}>
+    <button id={id} ref={trigger} type="button" role="combobox" className={`location-select-trigger ${values.some(Boolean) ? 'has-value' : ''}`} disabled={blocked} data-value={props.multiple ? JSON.stringify(props.value) : props.value} aria-label={props['aria-label']} aria-invalid={props['aria-invalid']} aria-required={props['aria-required']} aria-describedby={[props['aria-describedby'], props.multiple ? summaryId : ''].filter(Boolean).join(' ') || undefined} aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? listId : undefined} aria-activedescendant={open && choices.length ? `${listId}-${active}` : undefined} onClick={() => open ? close() : show()} onKeyDown={keydown}>
+      {icon && <span className="location-select-icon" aria-hidden="true">{icon}</span>}<span className="location-select-value">{label}{props.showDescription && selected[0]?.description && <small>{selected[0].description}</small>}</span><ChevronDown size={17} className="location-select-chevron" aria-hidden="true"/>
+    </button>
+    {props.multiple && <span id={summaryId} className="sr-only">{selectionLabels.join(', ') || props.placeholder}</span>}
+    {props.inline ? <div className="location-select-reveal" data-open={open}>{menu}</div> : (open || closing) && menu}
   </div>;
 }

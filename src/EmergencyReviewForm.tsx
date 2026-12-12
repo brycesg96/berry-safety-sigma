@@ -1,6 +1,6 @@
 import { EmergencyPhotoField } from './EmergencyPhotoField';
 import { useEffect, useRef, useState } from 'react';
-import { BadgeCheck, Ban, Building2, CalendarDays, Check, CircleAlert, Clock, Gauge, GaugeCircle, LoaderCircle, PenLine, ShieldCheck, ShieldQuestion, UserRound, Wind, Upload, X } from 'lucide-react';
+import { BadgeCheck, Ban, Building2, CalendarDays, CircleAlert, Clock, Gauge, GaugeCircle, LoaderCircle, PenLine, ShieldCheck, ShieldQuestion, UserRound, Wind, Upload, X } from 'lucide-react';
 import { Field } from './components';
 import { Select } from './Select';
 import { SignaturePad } from './SignaturePad';
@@ -68,7 +68,7 @@ export function EmergencyReviewForm({equipment,latestState,actor,onDirtyChange,o
   {!online&&<p className="notice" role="status">Necesitas conexión para enviar. Conservamos tus datos mientras mantengas esta pantalla abierta.</p>}
   {error&&<p className="error-message" role="alert">{error}</p>}
   {started&&!busy&&<div className="er-retry-note"><p>Reintenta para confirmar el mismo envío. Si la ficha cambió, prepara un nuevo envío conservando tus datos.</p><button type="button" className="text-button" onClick={restart}>Actualizar ficha y preparar nuevo envío</button></div>}
-  <div className="er-submit-row"><span className="er-muted"><Check size={15} aria-hidden="true"/>El envío se confirma al registrar todos sus archivos.</span><button type="submit" className="button button-primary er-primary" disabled={busy||!online||!valid} aria-busy={busy}>{busy?<LoaderCircle size={18} className="spin"/>:<BadgeCheck size={18}/>} {busy?phase||'Preparando…':started?'Reintentar inspección':'Registrar inspección'}</button></div>
+  <div className="er-submit-row"><button type="submit" className="button button-primary er-primary" disabled={busy||!online||!valid} aria-busy={busy}>{busy?<LoaderCircle size={18} className="spin"/>:<BadgeCheck size={18}/>} {busy?phase||'Preparando…':started?'Reintentar inspección':'Registrar inspección'}</button></div>
   {requiresSignature&&signing&&<SignaturePad onClose={()=>setSigning(false)} onConfirm={value=>{setSignature(value);setSigning(false);setError('');}}/>}
  </form>;
 }
