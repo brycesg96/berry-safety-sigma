@@ -28,7 +28,21 @@ test('un resultado tardío de placas no sustituye la búsqueda actual',async({pa
 });
 
 test('sin cuenta se ven solo las dos fotos de la última inspección y el visor mantiene la firma y los datos personales privados',async({page,context})=>{
- const state=await mockEmergency(context,false,true),id='ee000000-0000-4000-8000-000000000001',photos=[{path:`published/${id}/ee100000-0000-4000-8000-000000000001.jpg`,name:'Extintor completo',mime:'image/jpeg'},{path:`published/${id}/ee100000-0000-4000-8000-000000000002.jpg`,name:'Cartilla del extintor',mime:'image/jpeg'}];state.inspections.push({id,equipment_id:state.equipment[0].id,management_id:safetyManagement,area_id:safetyArea,inspector_id:null,worker_name:'Persona Confidencial',employee_code:'LEGAJO-PRIVADO',submission_source:'guest',inspection_date:'2026-11-25',state:'operational',notes:'Nota privada',equipment_snapshot:state.equipment[0],signature_path:`public/${id}/secreto/firma.png`,photos,created_at:'2026-11-25T15:00:00Z'});await page.setViewportSize({width:390,height:1000});await openPublicReview(page);await selectValue(page.getByRole('combobox',{name:'Prefijo o placa del equipo',exact:true}),'EXT');await page.getByRole('textbox',{name:'Número del equipo',exact:true}).fill('001');await expect(page.locator('.er-latest-photo-grid img')).toHaveCount(2);await expect(page.getByRole('main')).not.toContainText('Persona Confidencial');await expect(page.getByRole('main')).not.toContainText('LEGAJO-PRIVADO');await page.getByRole('button',{name:'Ver cartilla del extintor de la última inspección',exact:true}).click();await expect(page.getByRole('dialog',{name:'Evidencia fotográfica',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Editar imagen',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Cerrar ventana',exact:true}).click();
+ const state=await mockEmergency(context,false,true),id='ee000000-0000-4000-8000-000000000001',photos=[{path:`published/${id}/ee100000-0000-4000-8000-000000000001.jpg`,name:'Extintor completo',mime:'image/jpeg'},{path:`published/${id}/ee100000-0000-4000-8000-000000000002.jpg`,name:'Cartilla del extintor',mime:'image/jpeg'}];state.inspections.push({id,equipment_id:state.equipment[0].id,management_id:safetyManagement,area_id:safetyArea,inspector_id:null,worker_name:'Persona Confidencial',employee_code:'LEGAJO-PRIVADO',submission_source:'guest',inspection_date:'2026-11-25',state:'operational',notes:'Nota privada',equipment_snapshot:state.equipment[0],signature_path:`public/${id}/secreto/firma.png`,photos,created_at:'2026-11-25T15:00:00Z'});await page.setViewportSize({width:390,height:1000});await openPublicReview(page);await selectValue(page.getByRole('combobox',{name:'Prefijo o placa del equipo',exact:true}),'EXT');await page.getByRole('textbox',{name:'Número del equipo',exact:true}).fill('001');
+ const latest=page.getByRole('complementary',{name:'Última inspección',exact:true});
+ await expect(latest.locator('.er-latest-photo-grid img')).toHaveCount(2);
+ await expect(page.getByRole('main')).not.toContainText('Persona Confidencial');
+ await expect(page.getByRole('main')).not.toContainText('LEGAJO-PRIVADO');
+ for(const photo of photos){
+  const thumbnail=latest.getByRole('button',{name:`Ver ${photo.name.toLowerCase()} de la última inspección`,exact:true});
+  await thumbnail.click();
+  const viewer=page.getByRole('dialog',{name:'Evidencia fotográfica',exact:true});
+  await expect(viewer.locator('.photo-full')).toHaveAttribute('alt',photo.name);
+  await expect(viewer.getByRole('button',{name:'Editar imagen',exact:true})).toHaveCount(0);
+  await viewer.getByRole('button',{name:'Cerrar ventana',exact:true}).click();
+  await expect(viewer).toHaveCount(0);
+  await expect(thumbnail).toBeFocused();
+ }
  await expectAccessible(page);expect(state.requests.filter(row=>row.path.endsWith('berry_emergency_inspections'))).toHaveLength(0);expect(state.requests.some(row=>row.path.includes('firma.png'))).toBe(false);expect(state.requests.filter(row=>row.path.includes('/storage/')).every(row=>!row.authorization.includes('.fixture'))).toBe(true);await page.screenshot({path:test.info().outputPath('cartilla-dos-fotos-390.png'),fullPage:true});
 });
 

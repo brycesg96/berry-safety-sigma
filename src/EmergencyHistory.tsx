@@ -1,15 +1,31 @@
-import { useEffect, useState } from 'react';
-import { ArrowUpRight, Image, LoaderCircle } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { ArrowUpRight, FileSpreadsheet, Image, LoaderCircle } from 'lucide-react';
 import { Modal } from './components';
 import { formatDate } from './model';
 import { organizationLabel } from './organization-label';
 import { EMERGENCY_STATES, emergencyHistory, emergencyInspection, emergencyImage, emergencyYearLabel } from './emergency-equipment';
 import type { EmergencyHistoryItem, EmergencyInspection } from './emergency-equipment';
 
-export function EmergencyHistory({equipmentId,revision}:{equipmentId:string;revision:number}){
+export function EmergencyHistory({equipmentId,revision,active}:{equipmentId:string;revision:number;active:boolean}){
+ const titleId=useId();
  const[page,setPage]=useState(0),[rows,setRows]=useState<EmergencyHistoryItem[]>([]),[count,setCount]=useState(0),[loading,setLoading]=useState(true),[error,setError]=useState(''),[selected,setSelected]=useState<EmergencyHistoryItem|null>(null),[retry,setRetry]=useState(0);
- useEffect(()=>{let active=true;setLoading(true);setError('');void emergencyHistory(equipmentId,page*10).then(result=>{if(active){setRows(result.rows);setCount(result.count);}}).catch(problem=>{if(active){setRows([]);setError(problem instanceof Error?problem.message:'No pudimos consultar el historial.');}}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[equipmentId,page,revision,retry]);
- return <section className="er-card er-history" aria-label="Historial de inspecciones"><h2>Revisiones recibidas</h2><p className="er-muted">Consulta quién inspeccionó este equipo, su firma y las evidencias registradas.</p>
+ useEffect(()=>{
+  if(!active)return;
+  let current=true;
+  setLoading(true);setError('');
+  void emergencyHistory(equipmentId,page*10).then(result=>{
+   if(current){setRows(result.rows);setCount(result.count);}
+  }).catch(problem=>{
+   if(current){setRows([]);setError(problem instanceof Error?problem.message:'No pudimos consultar el historial.');}
+  }).finally(()=>{if(current)setLoading(false);});
+  return()=>{current=false;};
+ },[equipmentId,page,revision,retry,active]);
+ if(!active)return null;
+ return <section className="er-card er-history" aria-labelledby={titleId}>
+  <header className="er-history-heading">
+   <span className="er-action-icon"><FileSpreadsheet size={19} aria-hidden="true"/></span>
+   <div><h2 id={titleId}>Descarga la inspección de este extintor</h2><p>Formato Excel oficial pendiente.</p></div>
+  </header>
   {error?<div><p className="error-message" role="alert">{error}</p><button className="button button-outline" onClick={()=>setRetry(value=>value+1)}>Reintentar consulta</button></div>:loading?<p role="status"><LoaderCircle size={17} className="spin"/> Consultando revisiones…</p>:rows.length?<div className="er-history-list">{rows.map(row=><button type="button" className="er-history-item" key={row.id} onClick={()=>setSelected(row)} aria-label={`Ver inspección de ${row.worker_name} del ${formatDate(row.inspection_date)}`}><span><strong>{row.worker_name}</strong><small>{formatDate(row.inspection_date)} · {row.submission_source==='guest'?'Sin cuenta':'Con cuenta'}</small></span><span className={`er-state er-state-${row.state}`}>{EMERGENCY_STATES[row.state]}</span><ArrowUpRight size={18} aria-hidden="true"/></button>)}</div>:<p className="er-muted">Todavía no hay revisiones disponibles para tu cuenta.</p>}
   {count>10&&<div className="er-history-pagination"><span>Página {page+1}</span><button className="button button-outline" disabled={loading||page===0} onClick={()=>setPage(value=>value-1)}>Anterior</button><button className="button button-outline" disabled={loading||(page+1)*10>=count} onClick={()=>setPage(value=>value+1)}>Siguiente</button></div>}
   {selected&&<InspectionDetailLoader id={selected.id} onClose={()=>setSelected(null)}/>}
