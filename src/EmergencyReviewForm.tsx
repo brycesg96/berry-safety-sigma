@@ -1,6 +1,6 @@
 import { EmergencyPhotoField } from './EmergencyPhotoField';
 import { useEffect, useRef, useState } from 'react';
-import { BadgeCheck, Ban, Building2, CalendarDays, CircleAlert, Clock, Gauge, GaugeCircle, LoaderCircle, PenLine, ShieldCheck, ShieldQuestion, UserRound, Wind, Upload, X } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Ban, Building2, CalendarDays, CircleAlert, Clock, Gauge, GaugeCircle, LoaderCircle, PenLine, ShieldCheck, ShieldQuestion, UserRound, Wind, Upload, X } from 'lucide-react';
 import { Field } from './components';
 import { Select } from './Select';
 import { SignaturePad } from './SignaturePad';
@@ -19,7 +19,7 @@ import { organizationLabel } from './organization-label';
 const stateIcons = {operational:ShieldCheck, attention:CircleAlert, out_of_service:Ban, expired:Clock, used:Wind, depressurized:GaugeCircle, overpressurized:Gauge, disabled:Ban};
 const emptyPhotos=():EmergencyPhotos=>({equipment:null,card:null});
 
-export function EmergencyReviewForm({equipment,latestState,actor,onDirtyChange,onBusyChange,onRegistered,onRefresh,refreshing=false,catalog=[],inventoryEnabled=false,publicPhotosEnabled=false}:{equipment:EmergencyEquipment;latestState?:EmergencyState|null;actor?:DemoAccount;onDirtyChange:(dirty:boolean)=>void;onBusyChange:(busy:boolean)=>void;onRegistered:(receipt:EmergencyReceipt)=>void;onRefresh:()=>void;refreshing?:boolean;catalog?:YoManagement[];inventoryEnabled?:boolean;publicPhotosEnabled?:boolean}){
+export function EmergencyReviewForm({equipment,latestState,actor,onDirtyChange,onBusyChange,onBack,onRegistered,onRefresh,refreshing=false,catalog=[],inventoryEnabled=false,publicPhotosEnabled=false}:{equipment:EmergencyEquipment;latestState?:EmergencyState|null;actor?:DemoAccount;onDirtyChange:(dirty:boolean)=>void;onBusyChange:(busy:boolean)=>void;onBack:()=>void;onRegistered:(receipt:EmergencyReceipt)=>void;onRefresh:()=>void;refreshing?:boolean;catalog?:YoManagement[];inventoryEnabled?:boolean;publicPhotosEnabled?:boolean}){
  const fresh=():EmergencyValues=>({worker_name:actor?.name||'',employee_code:'',inspection_date:inspectionListToday(),state:'',notes:'',...(!equipment.area_id?{area_id:''}:{}),...(!equipment.location.trim()?{location:''}:{})});
  const initial=useRef<EmergencyValues>(fresh());
  const requiresSignature=equipment.kind!=='extinguisher';
@@ -37,8 +37,12 @@ export function EmergencyReviewForm({equipment,latestState,actor,onDirtyChange,o
  const valid=values.notes.length<=EMERGENCY_NOTES_MAX_LENGTH&&values.worker_name.trim().length>=3&&(!!actor||!!values.employee_code.trim())&&!!values.state&&(values.state==='operational'||!!values.notes.trim())&&(!requiresSignature||!!signature)&&photoCount===2&&equipment.enabled&&!refreshing&&(!!equipment.area_id||catalog.some(management=>management.areas.some(area=>area.id===values.area_id)))&&(!!equipment.location.trim()||!!values.location?.trim());
  async function run(action:()=>Promise<void>){if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');try{await action();}catch(problem){if(live.current)setError(problem instanceof Error?problem.message:'No pudimos confirmar la inspección.');}finally{inFlight.current=false;if(live.current){setBusy(false);setPhase('');setStarted(!!intent.current?.started);}}}
  const restart=()=>{intent.current=null;setStarted(false);setError('');onRefresh();};
- return <form className="er-inspection-form er-card" onSubmit={event=>{event.preventDefault();if(!valid)return;void run(async()=>{const current=intent.current||prepareEmergencyIntent(equipment,{...values,inspection_date:inspectionListToday()},requiresSignature?signature:null,photos,publicPhotosEnabled);intent.current=current;setStarted(true);const result=await submitEmergency(current,!!actor,setPhase);if(live.current){setReceipt(result);onDirtyChange(false);onRegistered(result);}});}}>
-  <div className="er-section-heading"><span><PenLine size={19} aria-hidden="true"/></span><div><h2 tabIndex={-1}>Nueva inspección</h2><p>Revisa el equipo y registra lo que encontraste.</p></div></div>
+ return <form className="er-inspection-form er-card er-paper" onSubmit={event=>{event.preventDefault();if(!valid)return;void run(async()=>{const current=intent.current||prepareEmergencyIntent(equipment,{...values,inspection_date:inspectionListToday()},requiresSignature?signature:null,photos,publicPhotosEnabled);intent.current=current;setStarted(true);const result=await submitEmergency(current,!!actor,setPhase);if(live.current){setReceipt(result);onDirtyChange(false);onRegistered(result);}});}}>
+  <div className="er-section-heading">
+   <span className="er-paper-icon"><PenLine size={18} aria-hidden="true"/></span>
+   <div><h2 tabIndex={-1}>Nueva inspección</h2><p>{equipment.code}</p></div>
+   <button type="button" className="er-paper-return text-button" aria-label="Cartilla de inspección" disabled={busy} onClick={onBack}><ArrowLeft size={16} aria-hidden="true"/>Cartilla</button>
+  </div>
   {(!equipment.area_id||inventoryEnabled)&&(
    equipment.area_id
     ? <div className="field er-static-field"><span className="er-static-label">Área usuaria</span><div className="er-record-value"><Building2 size={19} aria-hidden="true"/><span>{organizationLabel(equipment.area_name)||'Sin información'}{equipment.management_name&&<small>{organizationLabel(equipment.management_name)}</small>}</span></div></div>
@@ -47,7 +51,7 @@ export function EmergencyReviewForm({equipment,latestState,actor,onDirtyChange,o
        options={catalog.flatMap(management=>management.areas.map(area=>({value:area.id,label:organizationLabel(area.name),description:organizationLabel(management.name)})))}/>}</Field>
   )}
   {!equipment.location.trim()&&<Field label="Ubicación del equipo" required>{props=><input {...props} required maxLength={250} readOnly={locked} value={values.location||''} onChange={event=>update({location:event.target.value})} placeholder="Indica dónde se encuentra el extintor"/>}</Field>}
-  <div className="er-form-grid">
+  <div className="er-form-grid" data-signed-in={!!actor}>
    {actor?<div className="field er-static-field er-inspector-name"><span className="er-static-label">Nombres y apellidos</span><div className="er-record-value"><UserRound size={19} aria-hidden="true"/><strong>{actor.name}</strong></div></div>:<>
     <Field label="Nombres y apellidos" required>{props=><input {...props} required minLength={3} maxLength={160} autoComplete="name" readOnly={locked} value={values.worker_name} onChange={event=>update({worker_name:event.target.value})} onBlur={()=>update({worker_name:formatWorkerName(values.worker_name).trim().replace(/\s+/g,' ')})} placeholder="Tu nombre"/>}</Field>
     <Field label="N° de legajo" required>{props=><input {...props} required maxLength={40} readOnly={locked} value={values.employee_code} onChange={event=>update({employee_code:event.target.value})} placeholder="Tu legajo"/>}</Field>

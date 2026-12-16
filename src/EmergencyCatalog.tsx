@@ -1,6 +1,6 @@
 import { DatePicker, MonthPicker } from './components/ui/apple-calendar-picker';
 import { useEffect, useRef, useState } from 'react';
-import { Check, FireExtinguisher, LoaderCircle, Scale } from 'lucide-react';
+import { Check, ClipboardPenLine, FireExtinguisher, LoaderCircle, Scale } from 'lucide-react';
 import { Field, Modal } from './components';
 import { Select } from './Select';
 import { usePendingChanges } from './manual-save';
@@ -62,8 +62,7 @@ export function EmergencyCatalog({equipment,code,catalog,onClose,onSaved,invento
   setValues(previous=>({...previous,[key]:value,[dateKey]:previous[dateKey].startsWith(value)&&value?previous[dateKey]:''}));
   setError('');
  };
- return <Modal title={equipment?'Editar ficha del extintor':'Registrar extintor'} wide onClose={()=>!busy&&onClose()}>
-  <p className="modal-description">Esta ficha se cargará al buscar el código. Los cambios conservan las inspecciones anteriores.</p>
+ return <Modal title={equipment?'Editar ficha del extintor':'Registrar extintor'} titleIcon={<span className="er-paper-icon"><ClipboardPenLine size={18} aria-hidden="true"/></span>} className="er-catalog-card er-paper" onClose={()=>!busy&&onClose()}>
   <form className="er-catalog-form" onSubmit={event=>{event.preventDefault();if(!valid||flight.current)return;flight.current=true;setBusy(true);setError('');void saveEmergencyEquipment(id.current,equipment?.revision||0,{...values,...(identifierReady?{identifier_kind:identifierKind}:{}),manufacture_year:values.manufacture_year?Number(values.manufacture_year):null,...(inventoryEnabled?{owner_management_id:values.owner_management_id||null,last_hydro_year:values.last_hydro_date?equipment?.last_hydro_year??null:values.last_hydro_year?Number(values.last_hydro_year):null,next_hydro_year:values.next_hydro_date?equipment?.next_hydro_year??null:values.next_hydro_year?Number(values.next_hydro_year):null}:{})}).then(onSaved).catch(problem=>setError(problem instanceof Error?problem.message:'No pudimos guardar la ficha.')).finally(()=>{flight.current=false;setBusy(false);});}}>
    {identifierReady&&<Field label="Identificación del equipo">{props=><Select {...props} disabled={busy} value={identifierKind} onChange={value=>setIdentifierKind(value as 'code'|'plate')} options={[{value:'code',label:'Código del equipo'},{value:'plate',label:'Placa de vehículo'}]}/>}</Field>}
    <div className="er-form-grid"><Field label={identifierKind==='plate'?'Placa':'Código'} required hint={equipment?'El código identifica este equipo y se conserva.':undefined}>{props=><input {...props} required maxLength={80} readOnly={busy||!!equipment} value={values.code} onChange={event=>update('code',event.target.value)} placeholder="Ej. EXT-001"/>}</Field><Field label={inventoryEnabled?'Área usuaria':'Área del equipo'} required={!inventoryEnabled} hint={inventoryEnabled&&!values.area_id?'Puede completarse al registrar la primera inspección en campo.':undefined}>{props=><Select {...props} searchable disabled={busy} value={values.area_id} onChange={value=>update('area_id',value)} placeholder={inventoryEnabled?'Pendiente de levantar en campo':'Selecciona el área'} options={catalog.flatMap(management=>management.areas.map(area=>({value:area.id,label:organizationLabel(area.name),group:organizationLabel(management.name)})))}/>}</Field></div>

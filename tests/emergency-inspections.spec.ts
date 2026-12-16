@@ -7,7 +7,11 @@ import {selectValue} from './select-fixture';
 import {expectAccessible} from './accessibility-fixture';
 const png={name:'evidencia.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')};
 async function loadEquipment(page:Page,code='EXT-001'){const parts=splitEmergencyCode(code)!;await selectValue(page.getByRole('combobox',{name:/^Prefijo(?: o placa)? del equipo$/}),parts.prefix);await page.getByRole('textbox',{name:'Número del equipo',exact:true}).fill(parts.number);await expect(page.getByRole('region',{name:'Ficha del equipo',exact:true})).toContainText(code);}
-async function newReview(page:Page){if(!await page.getByRole('heading',{name:'Nueva inspección',exact:true}).isVisible())await page.getByRole('button',{name:'Nueva inspección',exact:true}).click();}
+async function newReview(page:Page){
+ const heading=page.getByRole('heading',{name:'Nueva inspección',exact:true});
+ if(!await heading.isVisible())await page.getByRole('button',{name:'Nueva inspección',exact:true}).click();
+ await expect(heading).toBeVisible();
+}
 async function fillReview(page:Page,name='Ana Trabajadora',withPhotos=true){
  await newReview(page);
  const worker=page.getByRole('textbox',{name:'Nombres y apellidos',exact:true});
@@ -32,16 +36,18 @@ test('respuesta de recepción perdida y subida parcial reintentan el mismo enví
  const cartilla=page.locator('.er-review-turn');
  await cartilla.evaluate(node=>{
   node.addEventListener('animationstart',event=>{
-   if(event.animationName==='er-review-enter'&&event.target instanceof HTMLElement){
-    node.dataset.lastTurn=event.target.dataset.face;
-    node.dataset.lastAngle=getComputedStyle(event.target).getPropertyValue('--er-entry-angle').trim();
+   if(event.animationName==='er-review-flip'&&event.target instanceof HTMLElement){
+    const style=getComputedStyle(event.target);
+    node.dataset.lastTurn=style.animationDirection;
+    node.dataset.turnDuration=style.animationDuration;
+    node.dataset.visibleFaces=String([...node.querySelectorAll('.er-review-face')].filter(face=>getComputedStyle(face).display!=='none').length);
    }
   });
  });
  await fillReview(page);
- await expect(cartilla).toHaveAttribute('data-last-turn','new');await expect(cartilla).toHaveAttribute('data-last-angle','-88deg');await page.getByRole('button',{name:'Registrar inspección',exact:true}).click();await expect(page.getByRole('alert')).toContainText('confirmar');expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(2);await expect(page.getByRole('textbox',{name:'Número del equipo',exact:true})).toHaveAttribute('readonly','');await page.getByRole('button',{name:'Reintentar inspección',exact:true}).click();await expect(page.getByRole('heading',{name:'Inspección registrada',exact:true})).toBeVisible();expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(2);expect(state.begins).toBe(2);
- await expect(cartilla).toHaveAttribute('data-last-turn','card');
- await expect(cartilla).toHaveAttribute('data-last-angle','88deg');
+ await expect(cartilla).toHaveAttribute('data-last-turn','normal');await expect(cartilla).toHaveAttribute('data-turn-duration','0.72s');await expect(cartilla).toHaveAttribute('data-visible-faces','2');
+ await page.getByRole('button',{name:'Registrar inspección',exact:true}).click();await expect(page.getByRole('alert')).toContainText('confirmar');expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(2);await expect(page.getByRole('textbox',{name:'Número del equipo',exact:true})).toHaveAttribute('readonly','');await page.getByRole('button',{name:'Reintentar inspección',exact:true}).click();await expect(page.getByRole('heading',{name:'Inspección registrada',exact:true})).toBeFocused();expect(state.inspections).toHaveLength(1);expect(state.uploads).toBe(2);expect(state.begins).toBe(2);
+ await expect(cartilla).toHaveAttribute('data-last-turn','reverse');
  await expect(page.getByRole('region',{name:'Ficha del equipo',exact:true})).toBeVisible();
 });
 test('una subida interrumpida conserva las fotos y un cambio de ficha exige preparar un envío nuevo',async({page,context})=>{

@@ -48,7 +48,7 @@ export default function EmergencyInspections({actor,admin=false,onBack,onBusyCha
  const[editor,setEditor]=useState<{equipment:EmergencyEquipment|null}|null>(null),[navigation,setNavigation]=useState<'back'|'change'|EmergencyKind|null>(null);
  const [panel,setPanel]=useState<'card'|'new'>('card'),[turning,setTurning]=useState(false);
  const [receipt,setReceipt]=useState<EmergencyReceipt|null>(null),[reviewVersion,setReviewVersion]=useState(0);
- const cardRef=useRef<HTMLDivElement>(null),reviewRef=useRef<HTMLDivElement>(null);
+ const cardRef=useRef<HTMLDivElement>(null),reviewRef=useRef<HTMLDivElement>(null),receiptRef=useRef<HTMLDivElement>(null);
  const pendingFocus=useRef(false);
  const resetCard=()=>{setPanel('card');setTurning(false);if(receipt)setReviewVersion(value=>value+1);setReceipt(null);pendingFocus.current=false;};
  const sequence=useRef(0),codeInput=useRef<HTMLInputElement>(null);
@@ -57,17 +57,25 @@ export default function EmergencyInspections({actor,admin=false,onBack,onBusyCha
   if(next==='new'&&receipt){setReceipt(null);setReviewVersion(value=>value+1);}
   pendingFocus.current=true;setTurning(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);setPanel(next);
  };
+ useEffect(()=>{
+  if(!turning)return;
+  const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const stop=()=>{if(preference.matches)setTurning(false);};
+  preference.addEventListener('change',stop);
+  stop();
+  return()=>preference.removeEventListener('change',stop);
+ },[turning]);
  useLayoutEffect(()=>{
-  if(!pendingFocus.current)return;
+  if(turning||!pendingFocus.current)return;
   pendingFocus.current=false;
-  const target=panel==='new'?reviewRef.current?.querySelector<HTMLElement>('h2'):cardRef.current?.querySelector<HTMLElement>(receipt?'.er-receipt h2':'[data-new-review]');
+  const pane=panel==='new'?reviewRef.current:receipt?receiptRef.current:cardRef.current;
+  const target=pane?.querySelector<HTMLElement>(panel==='new'||receipt?'h2':'[data-new-review]');
   target?.focus({preventScroll:true});
-  const pane=panel==='new'?reviewRef.current:cardRef.current;
   if(pane){
    const {top}=pane.getBoundingClientRect();
    if(top<0||top>window.innerHeight-120)pane.scrollIntoView({block:'start'});
   }
- },[panel,receipt]);
+ },[panel,receipt,turning]);
  const isAdmin=!!actor&&admin;
  useEffect(()=>{let active=true;setReady(null);setError('');void emergencyStatus().then(value=>{if(active){setReady(value.ready);setInventoryEnabled(value.inventory);}}).catch(problem=>{if(active){setReady(false);setError(problem instanceof Error?problem.message:'No pudimos abrir ¡Yo Reviso!.');}});return()=>{active=false;};},[retry]);
  useEffect(()=>{
@@ -133,31 +141,32 @@ export default function EmergencyInspections({actor,admin=false,onBack,onBusyCha
      {error&&<div className="er-card"><p className="error-message" role="alert">{error}</p><button className="button button-outline" onClick={()=>setRefresh(value=>value+1)}>Reintentar búsqueda</button></div>}
      {!loading&&result===null&&<div className="er-card er-not-found"><h2>No encontramos ese código</h2><p>{prefixes?'Comprueba el prefijo, el número y sus ceros iniciales. Si aún no tiene ficha, la persona encargada debe registrarlo.':'Revisa la codificación del equipo. Si aún no tiene ficha, la persona encargada debe registrarlo.'}</p>{isAdmin&&<button className="button button-outline" disabled={!catalog.length} onClick={()=>setEditor({equipment:null})}>Registrar este extintor</button>}</div>}
      {result&&<>
-      {(panel==='new'||isAdmin)&&<div className="er-review-actions">
-       {panel==='new'&&<button type="button" className="button button-outline" disabled={busy} onClick={()=>switchPanel('card')}><ArrowLeft size={17}/>Cartilla de inspección</button>}
-       {isAdmin&&<button type="button" className="button button-outline" disabled={busy||hasEdits} onClick={()=>setEditor({equipment:result.equipment})}><Pencil size={16}/>Editar fecha</button>}
-      </div>}
-      <div className="er-review-turn" data-turning={turning} data-panel={panel} onAnimationEnd={event=>{if(event.animationName==='er-review-enter')setTurning(false);}}>
-       <div className="er-review-face" data-face="card" data-active={panel==='card'} ref={cardRef} inert={panel!=='card'} aria-hidden={panel!=='card'||undefined}>
-        {receipt&&<EmergencyReviewReceipt receipt={receipt}/>}
-        <div className="er-context-grid">
-         <EquipmentFacts equipment={result.equipment} onReview={result.equipment.enabled?()=>switchPanel('new'):undefined} busy={busy}/>
+      {isAdmin&&<div className="er-review-actions"><button type="button" className="button button-outline" disabled={busy||hasEdits||turning} onClick={()=>setEditor({equipment:result.equipment})}><Pencil size={16}/>Editar fecha</button></div>}
+      {panel==='card'&&!turning&&receipt&&<div ref={receiptRef}><EmergencyReviewReceipt receipt={receipt}/></div>}
+      <div className="er-context-grid">
+       <div className="er-review-turn" data-turning={turning} data-panel={panel}>
+        <div className="er-review-book" onAnimationEnd={event=>{if(event.target===event.currentTarget)setTurning(false);}}>
+         <div className="er-review-face" data-face="card" data-active={panel==='card'} ref={cardRef} inert={panel!=='card'||turning} aria-hidden={panel!=='card'||turning||undefined}>
+          <EquipmentFacts equipment={result.equipment} onReview={result.equipment.enabled?()=>switchPanel('new'):undefined} busy={busy}/>
+         </div>
+         <div className="er-review-face" data-face="new" data-active={panel==='new'} ref={reviewRef} inert={panel!=='new'||turning} aria-hidden={panel!=='new'||turning||undefined}>
+          {result.equipment.enabled&&<EmergencyReviewForm key={`${result.equipment.id}-${reviewVersion}`} equipment={result.equipment} latestState={result.latest?.state} actor={actor} catalog={catalog} inventoryEnabled={inventoryEnabled} publicPhotosEnabled={enhanced} onDirtyChange={setHasEdits} onBusyChange={setBusy} refreshing={loading} onBack={()=>switchPanel('card')} onRegistered={saved=>{setReceipt(saved);switchPanel('card');setRefresh(value=>value+1);}} onRefresh={()=>setRefresh(value=>value+1)}/>}
+         </div>
+        </div>
+       </div>
+       <div hidden={panel!=='card'||turning}>
          <aside className="er-last-review er-card">
           <span className="er-eyebrow">ÚLTIMA INSPECCIÓN</span>
           {result.latest?<><strong className="er-last-date">{formatDate(result.latest.inspection_date)}</strong><span className={`er-state er-state-${result.latest.state||'unknown'}`}>{result.latest.state?EMERGENCY_STATES[result.latest.state]:result.latest.state_label||'Sin estado consignado'}</span></>:<><strong className="er-last-date">Sin revisión disponible</strong><p>La primera inspección registrada aparecerá aquí.</p></>}
           <EmergencyLatestPhotos active={panel==='card'} photos={result.latest?.photos} onRefresh={()=>setRefresh(value=>value+1)}/>
           {actor&&result.canReview&&<button className="button button-outline" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(value=>!value)}><ClipboardList size={17}/>{historyOpen?'Ocultar historial':'Ver historial y detalle'}</button>}
          </aside>
-        </div>
-        {actor&&result.canReview&&historyOpen&&<>
-         <EmergencyMonthlyHistory key={result.equipment.id} equipmentId={result.equipment.id} hasArchive={!!result.equipment.legacy_available} revision={refresh}/>
-         <EmergencyHistory key={result.equipment.id} equipmentId={result.equipment.id} revision={refresh}/>
-        </>}
-       </div>
-       <div className="er-review-face" data-face="new" data-active={panel==='new'} ref={reviewRef} inert={panel!=='new'} aria-hidden={panel!=='new'||undefined}>
-        {result.equipment.enabled&&<EmergencyReviewForm key={`${result.equipment.id}-${reviewVersion}`} equipment={result.equipment} latestState={result.latest?.state} actor={actor} catalog={catalog} inventoryEnabled={inventoryEnabled} publicPhotosEnabled={enhanced} onDirtyChange={setHasEdits} onBusyChange={setBusy} refreshing={loading} onRegistered={saved=>{setReceipt(saved);switchPanel('card');setRefresh(value=>value+1);}} onRefresh={()=>setRefresh(value=>value+1)}/>}
        </div>
       </div>
+      {actor&&result.canReview&&historyOpen&&<div hidden={panel!=='card'||turning}>
+         <EmergencyMonthlyHistory key={result.equipment.id} equipmentId={result.equipment.id} hasArchive={!!result.equipment.legacy_available} revision={refresh}/>
+         <EmergencyHistory key={result.equipment.id} equipmentId={result.equipment.id} revision={refresh}/>
+      </div>}
      </>}
     </>}
    </>}
@@ -169,7 +178,7 @@ export default function EmergencyInspections({actor,admin=false,onBack,onBusyCha
 }
 function EquipmentFacts({equipment,onReview,busy}:{equipment:EmergencyEquipment;onReview?:()=>void;busy:boolean}){
  const month=equipment.expiry_month?new Intl.DateTimeFormat('es-PE',{month:'long',year:'numeric',timeZone:'America/Lima'}).format(new Date(`${equipment.expiry_month}-15T12:00:00Z`)):'';
- return <section className="er-equipment-facts er-card" aria-label="Ficha del equipo"><div className="er-facts-title"><span className="er-equipment-code"><FireExtinguisher size={21} aria-hidden="true"/>{equipment.code}</span>{onReview&&<button type="button" className="button button-outline er-new-review" data-new-review disabled={busy} onClick={onReview}><PenLine size={14} aria-hidden="true"/>Nueva inspección</button>}</div><p className="er-location">{equipment.location||'Ubicación pendiente de completar'}</p>{(equipment.classification||equipment.placement_kind)&&<p className="er-muted">{[equipment.classification,equipment.placement_kind].filter(Boolean).join(' · ')}</p>}
+ return <section className="er-equipment-facts er-card er-paper" aria-label="Ficha del equipo"><div className="er-facts-title"><span className="er-equipment-code"><FireExtinguisher size={21} aria-hidden="true"/>{equipment.code}</span>{onReview&&<button type="button" className="button button-outline er-new-review" data-new-review disabled={busy} onClick={onReview}><PenLine size={14} aria-hidden="true"/>Nueva inspección</button>}</div><p className="er-location">{equipment.location||'Ubicación pendiente de completar'}</p>{(equipment.classification||equipment.placement_kind)&&<p className="er-muted">{[equipment.classification,equipment.placement_kind].filter(Boolean).join(' · ')}</p>}
  {(equipment.legacy_available||equipment.owner_name)&&<dl className="er-equipment-organizations"><div><dt>Gerencia responsable</dt><dd>{organizationLabel(equipment.owner_management_name||equipment.owner_name||undefined)||'Pendiente de completar'}</dd></div><div><dt>Gerencia y área usuarias</dt><dd>{equipment.area_id?[organizationLabel(equipment.management_name),organizationLabel(equipment.area_name)].filter(Boolean).join(' · ')||'Área registrada':'Sin registrar'}</dd></div></dl>}
  {!equipment.legacy_available&&!equipment.owner_name&&equipment.area_name&&<p className="er-muted">{organizationLabel(equipment.area_name)} · {organizationLabel(equipment.management_name)}</p>}
  <dl>{[['N° de serie',equipment.serial_number],['Marca',equipment.brand],['Tipo / agente',emergencyAgentLabel(equipment.agent)],['Capacidad',normalizeEmergencyCapacity(equipment.capacity)],['Año de fabricación',emergencyYearLabel(equipment.manufacture_year)],['Vencimiento',month],['Última prueba hidrostática',equipment.last_hydro_date?formatDate(equipment.last_hydro_date):emergencyYearLabel(equipment.last_hydro_year)],['Próxima prueba hidrostática',equipment.next_hydro_date?formatDate(equipment.next_hydro_date):emergencyYearLabel(equipment.next_hydro_year,undefined,true)]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'Sin información'}</dd></div>)}</dl></section>;
