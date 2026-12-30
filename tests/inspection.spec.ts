@@ -21,6 +21,48 @@ async function fillGeneral(page: Page) {
   return `Fundo – ${await selectedInspectionLocation(page)}`;
 }
 
+test('tomar una foto y adjuntar varias usan controles distintos y conservan el límite de evidencias', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await fillGeneral(page);
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(page.locator('.empty-observations .observation-camera-icon')).toBeVisible();
+  await page.locator('.form-card').screenshot({ path: test.info().outputPath('observaciones-camara.png') });
+  await page.getByRole('button', { name: 'Añadir observación', exact: true }).click();
+
+  const actions = page.getByRole('group', { name: 'Fotos de observación 1', exact: true });
+  const capture = actions.getByRole('button', { name: 'Tomar foto', exact: true });
+  const attach = actions.getByRole('button', { name: 'Adjuntar fotos', exact: true });
+  for (const width of [1366, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const cameraBox = (await capture.boundingBox())!, attachBox = (await attach.boundingBox())!;
+    expect(Math.abs(cameraBox.y - attachBox.y)).toBeLessThan(2);
+    expect(Math.abs(cameraBox.width - attachBox.width)).toBeLessThan(2);
+    expect(cameraBox.x + cameraBox.width).toBeLessThan(attachBox.x);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.observation-card').screenshot({ path: test.info().outputPath('observaciones-evidencia.png') });
+
+  const photo = (name: string) => ({ name, mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') });
+  const [cameraPicker] = await Promise.all([page.waitForEvent('filechooser'), capture.press('Enter')]);
+  expect(cameraPicker.isMultiple()).toBe(false);
+  expect(await cameraPicker.element().getAttribute('capture')).toBe('environment');
+  await cameraPicker.setFiles(photo('camara.png'));
+  await expect(page.getByRole('button', { name: 'Ver foto 1 de observación 1', exact: true }).locator('img')).toHaveAttribute('alt', /camara\.png/);
+  await expect(actions).toHaveAttribute('data-compact', 'true');
+
+  const [galleryPicker] = await Promise.all([page.waitForEvent('filechooser'), attach.click()]);
+  expect(galleryPicker.isMultiple()).toBe(true);
+  expect(await galleryPicker.element().getAttribute('capture')).toBeNull();
+  await galleryPicker.setFiles(Array.from({ length: 7 }, (_, index) => photo(`galeria-${index + 1}.png`)));
+  await expect(page.locator('.photo-thumb')).toHaveCount(8);
+  await expect(page.locator('.evidence-label')).toContainText('8 / 8');
+  await expect(actions).toHaveCount(0);
+  await page.getByRole('button', { name: 'Eliminar foto 8 de observación 1', exact: true }).click();
+  await expect(actions.getByRole('button')).toHaveCount(2);
+});
+
 test('recorrido completo con evidencia, persistencia y un Excel válido', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));

@@ -25,9 +25,10 @@ import { hasPendingChanges, inspectionEditKey, unsavedMessage, usePendingChanges
 import { useNextRegistration } from './useNextRegistration';
 import { patchInspectionField } from './model';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Building2, CalendarDays, CalendarX2, Camera, Clock3, Check, ChevronRight, CircleCheck, ClipboardCheck, ClipboardList, FileCheck2, FileText, HelpCircle, ImagePlus, Inbox, Info, LayoutGrid, Leaf, LoaderCircle, LockKeyhole, LogOut, Mail, Menu, MoreHorizontal, Pencil, Plus, Search, Send, ShieldCheck, Settings2, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Building2, CalendarDays, CalendarX2, Clock3, Check, ChevronRight, CircleCheck, ClipboardCheck, ClipboardList, FileCheck2, FileText, HelpCircle, Inbox, Info, LayoutGrid, Leaf, LoaderCircle, LockKeyhole, LogOut, Mail, Menu, MoreHorizontal, Pencil, Plus, Scan, Search, Send, ShieldCheck, Settings2, Sparkles, Trash2, X } from 'lucide-react';
 import { Badge, Brand, Field, Modal, Stepper } from './components';
 import { PhotoViewer } from './PhotoViewer';
+import { ObservationCameraIcon, ObservationPhotoActions } from './ObservationPhotoActions';
 import { ObservationSummary } from './ObservationSummary';
 import type { Evidence, Inspection, Observation } from './model';
 import { emailValid, formatDate, initials, hasInspectionContent, loadInspections, newInspection, newObservation, setObservationClosingDate, persistInspection, preparePhoto, removeInspection, stepNames, validateStep } from './model';
@@ -442,8 +443,8 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
     } catch (error) { setToast(error instanceof Error ? error.message : 'No se pudo enviar la inspección.'); }
     finally { setBusy(false); setLocalSendStage(null); }
   };
-  const addPhotos = async (o: Observation, files: FileList | null) => {
-    if (!files?.length) return;
+  const addPhotos = async (o: Observation, files: FileList) => {
+    if (!files.length || photoBusy) return;
     if (o.photos.length + files.length > 8) { setToast('Puedes añadir hasta 8 fotos por observación.'); return; }
     setPhotoBusy(o.id);
     try {
@@ -561,7 +562,7 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
           <Stepper step={draft.step} names={stepNames} onStep={goToStep} />
           <div className="content-layout"><div className="form-column">
             <div className="form-card liquid-glass-card" data-motion-key={draft.step}><LiquidGlassSurface/>
-              <div className="form-card-heading"><div><span className="card-eyebrow">PASO {String(draft.step + 1).padStart(2, '0')} DE 05</span><div className="form-heading-title-row"><h2>{['INFORMACIÓN GENERAL', 'RESULTADO DE LA INSPECCIÓN', 'RESUMEN DE OBSERVACIONES', 'CIERRE DE LA INSPECCIÓN', 'REVISIÓN FINAL'][draft.step]}</h2>{draft.step === 0 && <InspectionCodeBadge draft={draft} preview={cloud ? registrationPreview : undefined}/>}</div><p>{stepDescriptions[draft.step][1]}</p></div>{draft.step !== 0 && <span className="heading-icon">{draft.step === 1 ? <Camera size={25} /> : draft.step === 4 ? <FileCheck2 size={25} /> : <FileText size={25} />}</span>}</div>
+              <div className="form-card-heading"><div><span className="card-eyebrow">PASO {String(draft.step + 1).padStart(2, '0')} DE 05</span><div className="form-heading-title-row"><h2>{['INFORMACIÓN GENERAL', 'RESULTADO DE LA INSPECCIÓN', 'RESUMEN DE OBSERVACIONES', 'CIERRE DE LA INSPECCIÓN', 'REVISIÓN FINAL'][draft.step]}</h2>{draft.step === 0 && <InspectionCodeBadge draft={draft} preview={cloud ? registrationPreview : undefined}/>}</div><p>{stepDescriptions[draft.step][1]}</p></div>{draft.step !== 0 && <span className="heading-icon" aria-hidden="true">{draft.step === 1 ? <ObservationCameraIcon/> : draft.step === 4 ? <FileCheck2 size={25} /> : <FileText size={25} />}</span>}</div>
 
               {draft.step === 0 && <GeneralSection draft={draft} errors={errors} patch={patch} />}
 
@@ -572,10 +573,17 @@ function WorkspaceApp({ initialAccounts, exit, onCloudAccess, cloud }: { initial
                   <Field label="Acción a tomar" required error={errors[`action-${o.id}`]}>{props => <textarea {...props} spellCheck lang="es-PE" rows={2} maxLength={5000} placeholder="¿Qué acción se debe realizar para corregirlo?" value={o.correctiveAction} onChange={e => changeObservation(o.id, { correctiveAction: e.target.value })} />}</Field>
                   </div><div className="observation-details"><fieldset className="field"><legend>Nivel de riesgo<span className="required">*</span></legend><div className="severity-options">{(['baja', 'media', 'alta'] as const).map(s => <button type="button" key={s} aria-pressed={o.severity === s} className={`severity-choice severity-${s} ${o.severity === s ? 'chosen' : ''}`} onClick={() => changeObservation(o.id, { severity: s })}><span />{s === 'alta' ? 'Alta' : s === 'media' ? 'Media' : 'Baja'}{o.severity === s && <Check size={12} />}</button>)}</div></fieldset><Field label="Fecha de Cierre" required error={errors[`date-${o.id}`]}>{props => <DatePicker {...props} value={o.dueDate} onChange={date => changeClosingDate(o.id, date)} />}</Field>
                   <div className="evidence-label"><span>Evidencia fotográfica</span><span>{o.photos.length} / 8</span></div>
-                  <div className="photos-grid">{o.photos.map((photo, pi) => <div className="photo-thumb" key={photo.id}><button className="photo-preview" aria-label={`Ver foto ${pi + 1} de observación ${i + 1}`} onClick={() => setPreviewPhoto(photo)}><img src={photo.data} alt={`Evidencia ${pi + 1}: ${photo.name}`} /></button><button className="photo-remove" aria-label={`Eliminar foto ${pi + 1} de observación ${i + 1}`} onClick={() => changeObservation(o.id, { photos: o.photos.filter(p => p.id !== photo.id) })}><X size={13} /></button></div>)}{o.photos.length < 8 && <label className={`upload-zone ${o.photos.length ? 'upload-small' : ''} ${photoBusy === o.id ? 'upload-busy' : ''}`}>{photoBusy === o.id ? <LoaderCircle className="spin" size={24} /> : <ImagePlus size={24} />}<strong>{photoBusy === o.id ? 'Procesando fotos…' : 'Añadir fotos'}</strong>{!o.photos.length && <span>Desde tu cámara o galería · JPG, PNG o WebP, hasta 15 MB</span>}<input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={photoBusy !== null} aria-label={`Añadir fotos a observación ${i + 1}`} onChange={e => { void addPhotos(o, e.target.files); e.target.value = ''; }} /></label>}</div>
+                  <div className="photos-grid">
+                    {o.photos.map((photo, pi) => <div className="photo-thumb" key={photo.id}><button className="photo-preview" aria-label={`Ver foto ${pi + 1} de observación ${i + 1}`} onClick={() => setPreviewPhoto(photo)}><img src={photo.data} alt={`Evidencia ${pi + 1}: ${photo.name}`} /></button><button className="photo-remove" aria-label={`Eliminar foto ${pi + 1} de observación ${i + 1}`} onClick={() => changeObservation(o.id, { photos: o.photos.filter(p => p.id !== photo.id) })}><X size={13} /></button></div>)}
+                    {o.photos.length < 8 && <ObservationPhotoActions number={i + 1} compact={o.photos.length > 0} disabled={photoBusy !== null} busy={photoBusy === o.id} onFiles={files => void addPhotos(o, files)}/>}
+                  </div>
                   </div></div>
                 </section>)}
-                {!draft.observations.length && <div className="empty-observations"><ContainerScroll titleComponent={<><h3>Cada detalle cuenta</h3><p>Añade tu primer hallazgo y acompáñalo con fotos.</p></>}><Camera size={30} strokeWidth={1.5}/></ContainerScroll></div>}
+                {!draft.observations.length && <div className="empty-observations">
+                  <ContainerScroll titleComponent={<><h3>Cada detalle cuenta</h3><p>Añade tu primer hallazgo y acompáñalo con fotos.</p></>}>
+                    <div className="observation-camera-illustration"><Scan size={64} strokeWidth={.9} aria-hidden="true"/><ObservationCameraIcon/></div>
+                  </ContainerScroll>
+                </div>}
                 <button ref={addObservationRef} className="add-observation" onClick={() => { const observation = newObservation(draft.defaultClosingDate); pendingEditorScroll.current = { observationId: observation.id }; patch('observations', [...draft.observations, observation]); }}><Plus size={18} />Añadir observación</button>
                 {errors.observations && <div className="error-message" role="alert">{errors.observations}</div>}
               </div>}

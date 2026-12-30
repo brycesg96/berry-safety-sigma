@@ -1,0 +1,147 @@
+.observation-photo-actions {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  min-width: 0;
+  min-height: 112px;
+}
+.observation-photo-actions[data-compact=true] {
+  grid-column: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(44px, 1fr));
+}
+.observation-photo-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 6px;
+  border: 1px solid #d4dfd3;
+  border-radius: 10px;
+  background: #fcfdfb;
+  color: #264a3a;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+}
+.observation-photo-camera {
+  border-color: #cadbc8;
+  background: #edf4e9;
+}
+.observation-photo-action > svg { flex: none; color: #466c57; }
+.observation-photo-action:hover:enabled { background: #e6efe2; border-color: #8daa90; }
+.observation-photo-action:focus-visible { outline: 2px solid #286247; outline-offset: 2px; }
+.observation-photo-action:disabled { opacity: .6; cursor: default; }
+.observation-photo-actions[data-compact=true] .observation-photo-action {
+  flex-direction: row;
+  gap: 5px;
+  padding: 4px 5px;
+  font-size: 12px;
+}
+.observation-photo-actions[data-compact=true] :is(.observation-camera-icon, .observation-photo-action > svg) {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+.observation-photo-help {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #556752;
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: center;
+}
+.observation-photo-processing {
+  display: flex;
+  grid-area: 1 / 1 / -1 / -1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid #d4dfd3;
+  border-radius: 10px;
+  background: #f7faf4;
+  color: #375643;
+  font-size: 12px;
+  text-align: center;
+}
+.observation-photo-processing > svg { flex: none; }
+
+.observation-camera-icon {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  font-size: 27px;
+}
+.observation-camera-body {
+  position: absolute;
+  inset: .27em .035em .08em;
+  display: grid;
+  place-items: center;
+  border-radius: .17em;
+  background: linear-gradient(155deg, #517761, #214938 64%, #183b30);
+  box-shadow: inset 0 0 0 .035em #234c3a, 0 .05em .09em #16392e30;
+}
+.observation-camera-body::before {
+  content: '';
+  position: absolute;
+  top: -.11em;
+  left: .14em;
+  width: .32em;
+  height: .14em;
+  border-radius: .065em .065em 0 0;
+  background: #517761;
+}
+.observation-camera-body::after {
+  content: '';
+  position: absolute;
+  top: .12em;
+  right: .1em;
+  width: .105em;
+  height: .075em;
+  border-radius: .025em;
+  background: #ecd494;
+}
+.observation-camera-lens {
+  width: .44em;
+  height: .44em;
+  border: .065em solid #d7e7d3;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #aac7b2 0 16%, #587e69 20% 43%, #23483d 70%);
+  box-shadow: 0 0 0 .032em #173b30;
+}
+.heading-icon .observation-camera-icon { font-size: 23px; }
+.observation-camera-illustration { display: grid; place-items: center; }
+.observation-camera-illustration > * { grid-area: 1 / 1; }
+.observation-camera-illustration > svg { color: #809f85; }
+.observation-camera-illustration .observation-camera-icon { font-size: 49px; }
+.empty-observations .container-scroll-frame {
+  padding: 4px;
+  border: 1px solid #c5d6c4;
+  border-radius: 18px;
+  background: #f9fcf6;
+  box-shadow: 0 7px 18px #31584124;
+}
+.empty-observations .container-scroll-content {
+  height: 78px;
+  background: linear-gradient(150deg, #f1f7eb, #e1eddb);
+}
+
+@media (max-width: 600px) {
+  .observation-photo-actions { min-height: 104px; }
+}
+@media (forced-colors: active) {
+  .observation-photo-action { border-color: ButtonText; }
+  .observation-camera-body { background: Canvas; border: .045em solid CanvasText; }
+  .observation-camera-body::before { background: CanvasText; }
+  .observation-camera-lens { border-color: CanvasText; }
+}

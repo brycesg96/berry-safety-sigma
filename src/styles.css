@@ -35,11 +35,9 @@
 .observation-card .observation-texts textarea{height:96px;min-height:80px;resize:vertical}
 .observation-texts>.field:last-child{margin-bottom:0}
 .observation-details .photos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.observation-details .photo-thumb,.observation-details .upload-zone{width:100%;height:112px;min-height:112px;padding:10px}
-.observation-details .upload-zone:not(.upload-small){grid-column:1/-1}
-.observation-details .upload-zone span{max-width:210px}
+.observation-details .photo-thumb{width:100%;height:112px;min-height:112px;padding:10px}
 @container(min-width:520px){.observation-layout{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px}}
-@media(max-width:600px){.observation-layout{gap:20px}.observation-card .observation-texts textarea{height:88px;min-height:76px}.observation-details .photo-thumb,.observation-details .upload-zone{height:104px;min-height:104px}}
+@media(max-width:600px){.observation-layout{gap:20px}.observation-card .observation-texts textarea{height:88px;min-height:76px}.observation-details .photo-thumb{height:104px;min-height:104px}}
 
 /* Received reports and correction review. */
 .list-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
